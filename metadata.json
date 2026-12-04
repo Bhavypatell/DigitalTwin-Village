@@ -1,0 +1,6 @@
+{
+  "name": "DIGITALTWIN VILLAGE",
+  "description": "Building Smarter Villages Through Digital Intelligence — Smart Village Digital Twin platform with 3D spatial modeling, OpenStreetMap GIS, water and population simulations, budget planning, AI recommendations, and PDF reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

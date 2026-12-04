@@ -1,0 +1,346 @@
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import { Box, Layers, MapPin } from 'lucide-react';
+import type { AssetCategory, InfrastructureAsset, VillageSnapshot } from '../lib/types';
+
+interface GeoMapViewProps {
+  snapshot: VillageSnapshot;
+  onInspectIn3D: (assetId: number) => void;
+}
+
+const CATEGORY_COLORS: Record<string, string> = {
+  water: '#38bdf8',
+  education: '#a78bfa',
+  healthcare: '#f43f5e',
+  energy: '#14b8a6',
+  roads: '#f59e0b',
+  housing: '#94a3b8',
+  agriculture: '#4ade80',
+  civic: '#22d3ee',
+};
+
+const CONDITION_HEX: Record<string, string> = {
+  Optimal: '#14b8a6',
+  Good: '#06b6d4',
+  Moderate: '#f59e0b',
+  Critical: '#ef4444',
+};
+
+function buildSafePopupElement(
+  asset: InfrastructureAsset,
+  onInspect: (id: number) => void,
+): HTMLDivElement {
+  const wrapper = document.createElement('div');
+  wrapper.style.minWidth = '200px';
+  wrapper.style.fontFamily = 'DM Sans, sans-serif';
+
+  const kicker = document.createElement('div');
+  kicker.textContent = `${asset.code} · ${asset.category.toUpperCase()}`;
+  kicker.style.fontSize = '11px';
+  kicker.style.color = '#38bdf8';
+  kicker.style.fontFamily = 'IBM Plex Mono, monospace';
+
+  const title = document.createElement('div');
+  title.textContent = asset.name;
+  title.style.fontSize = '14px';
+  title.style.fontWeight = '600';
+  title.style.color = '#ffffff';
+  title.style.marginTop = '2px';
+
+  const meta = document.createElement('div');
+  meta.textContent = `Condition: ${asset.condition} (${asset.conditionScore}/100) · Priority: ${asset.priority}`;
+  meta.style.fontSize = '12px';
+  meta.style.color = CONDITION_HEX[asset.condition] ?? '#cbd5e1';
+  meta.style.marginTop = '6px';
+
+  const cap = document.createElement('div');
+  cap.textContent = `${asset.capacityLabel} · Status: ${asset.status}`;
+  cap.style.fontSize = '12px';
+  cap.style.color = '#cbd5e1';
+  cap.style.marginTop = '4px';
+
+  const coords = document.createElement('div');
+  coords.textContent = `Simulated GPS: ${asset.latitude.toFixed(4)}°N, ${asset.longitude.toFixed(4)}°E`;
+  coords.style.fontSize = '11px';
+  coords.style.color = '#94a3b8';
+  coords.style.fontFamily = 'IBM Plex Mono, monospace';
+  coords.style.marginTop = '6px';
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Inspect in 3D Village';
+  btn.style.marginTop = '8px';
+  btn.style.padding = '5px 10px';
+  btn.style.borderRadius = '6px';
+  btn.style.border = '1px solid rgba(34,211,238,0.45)';
+  btn.style.background = 'rgba(6,182,212,0.16)';
+  btn.style.color = '#67e8f9';
+  btn.style.fontSize = '12px';
+  btn.style.cursor = 'pointer';
+  btn.addEventListener('click', () => onInspect(asset.id));
+
+  wrapper.append(kicker, title, meta, cap, coords, btn);
+  return wrapper;
+}
+
+export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
+  const { village, infrastructure, waterResources } = snapshot;
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const markerMapRef = useRef<Map<number, L.CircleMarker>>(new Map());
+
+  const [categoryFilter, setCategoryFilter] = useState<'all' | AssetCategory>('all');
+  const [selectedId, setSelectedId] = useState<number | null>(infrastructure[0]?.id ?? null);
+
+  const visibleAssets =
+    categoryFilter === 'all'
+      ? infrastructure
+      : infrastructure.filter((a) => a.category === categoryFilter);
+
+  useEffect(() => {
+    const el = mapContainerRef.current;
+    if (!el || mapRef.current) return;
+
+    const map = L.map(el, {
+      center: [village.latitude, village.longitude],
+      zoom: 16,
+      zoomControl: true,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors · Simulated Village Overlay',
+    }).addTo(map);
+
+    // Simulated village boundary polygon
+    L.polygon(
+      [
+        [village.latitude + 0.0032, village.longitude - 0.0038],
+        [village.latitude + 0.0034, village.longitude + 0.0042],
+        [village.latitude - 0.0031, village.longitude + 0.0041],
+        [village.latitude - 0.0030, village.longitude - 0.0039],
+      ],
+      {
+        color: '#22d3ee',
+        weight: 2,
+        dashArray: '6 6',
+        fillColor: '#06b6d4',
+        fillOpacity: 0.07,
+      },
+    ).addTo(map);
+
+    // Main village road corridor polyline
+    L.polyline(
+      [
+        [village.latitude - 0.0028, village.longitude - 0.0002],
+        [village.latitude, village.longitude - 0.0001],
+        [village.latitude + 0.0028, village.longitude + 0.0002],
+      ],
+      {
+        color: '#f59e0b',
+        weight: 4,
+        opacity: 0.78,
+      },
+    ).addTo(map);
+
+    L.polyline(
+      [
+        [village.latitude + 0.0002, village.longitude - 0.0035],
+        [village.latitude, village.longitude],
+        [village.latitude + 0.0004, village.longitude + 0.0037],
+      ],
+      {
+        color: '#f59e0b',
+        weight: 3.5,
+        opacity: 0.72,
+      },
+    ).addTo(map);
+
+    layerGroupRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+      markerMapRef.current.clear();
+    };
+  }, [village.latitude, village.longitude]);
+
+  // Populate / filter markers safely
+  useEffect(() => {
+    const group = layerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    markerMapRef.current.clear();
+
+    for (const asset of visibleAssets) {
+      const marker = L.circleMarker([asset.latitude, asset.longitude], {
+        radius: asset.condition === 'Critical' ? 10 : 8,
+        color: CONDITION_HEX[asset.condition] ?? '#22d3ee',
+        weight: 2.5,
+        fillColor: CATEGORY_COLORS[asset.category] ?? '#06b6d4',
+        fillOpacity: 0.88,
+      });
+
+      marker.bindPopup(() => buildSafePopupElement(asset, onInspectIn3D));
+      marker.on('click', () => setSelectedId(asset.id));
+      marker.addTo(group);
+      markerMapRef.current.set(asset.id, marker);
+    }
+
+    // Water source markers when showing All or Water
+    if (categoryFilter === 'all' || categoryFilter === 'water') {
+      for (const wr of waterResources) {
+        const wMarker = L.circleMarker([wr.latitude + 0.00025, wr.longitude - 0.00025], {
+          radius: 6,
+          color: '#7dd3fc',
+          weight: 2,
+          fillColor: '#0284c7',
+          fillOpacity: 0.85,
+        });
+        const div = document.createElement('div');
+        const h = document.createElement('div');
+        h.textContent = wr.name;
+        h.style.fontWeight = '600';
+        h.style.color = '#ffffff';
+        const p = document.createElement('div');
+        p.textContent = `${wr.sourceType} · Daily Yield: ${wr.dailyYieldLiters.toLocaleString('en-IN')} L · ${wr.qualityStatus}`;
+        p.style.fontSize = '12px';
+        p.style.color = '#bae6fd';
+        div.append(h, p);
+        wMarker.bindPopup(div);
+        wMarker.addTo(group);
+      }
+    }
+  }, [visibleAssets, waterResources, categoryFilter, onInspectIn3D]);
+
+  const handleFocusAsset = (asset: InfrastructureAsset) => {
+    setSelectedId(asset.id);
+    const map = mapRef.current;
+    const marker = markerMapRef.current.get(asset.id);
+    if (map) {
+      map.flyTo([asset.latitude, asset.longitude], 17, { duration: 0.5 });
+    }
+    if (marker) {
+      marker.openPopup();
+    }
+  };
+
+  const filterButtons: Array<{ id: 'all' | AssetCategory; label: string }> = [
+    { id: 'all', label: 'All Layers' },
+    { id: 'water', label: 'Water' },
+    { id: 'education', label: 'Schools' },
+    { id: 'healthcare', label: 'Hospital' },
+    { id: 'energy', label: 'Energy' },
+    { id: 'roads', label: 'Roads' },
+    { id: 'civic', label: 'Civic' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-col gap-4 border-b border-slate-800/80 pb-5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <p className="text-xs font-medium text-amber-300/90">
+              OpenStreetMap GIS Layer · Simulated Village Coordinates ({village.latitude.toFixed(4)}°N,{' '}
+              {village.longitude.toFixed(4)}°E)
+            </p>
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
+              Geographic Infrastructure Map
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Inspect water resources, schools, healthcare, roads, and condition overlays across{' '}
+              {village.name}. Coordinates represent simulated demonstration data.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0E1A2E] border border-slate-800 shrink-0 overflow-x-auto">
+            {filterButtons.map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setCategoryFilter(btn.id)}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  categoryFilter === btn.id
+                    ? 'bg-cyan-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="xl:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-[#0B1526]">
+          <div
+            ref={mapContainerRef}
+            data-testid="leaflet-map-container"
+            className="h-[560px] w-full"
+          />
+        </div>
+
+        <div className="xl:col-span-4 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col h-[560px]">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+            <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
+              <Layers className="h-4 w-4 text-cyan-400" />
+              Mapped Assets ({visibleAssets.length})
+            </h2>
+            <span className="text-[11px] text-slate-400">Click to locate</span>
+          </div>
+
+          <ul className="flex-1 overflow-y-auto divide-y divide-slate-800/70 mt-2 pr-1">
+            {visibleAssets.map((asset) => {
+              const active = asset.id === selectedId;
+              return (
+                <li key={asset.id} className="py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleFocusAsset(asset)}
+                      className="text-left min-w-0 flex-1 group"
+                    >
+                      <p
+                        className={`text-sm font-medium truncate ${
+                          active ? 'text-cyan-300' : 'text-white group-hover:text-cyan-200'
+                        }`}
+                      >
+                        {asset.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        <span className="font-mono">{asset.code}</span> ·{' '}
+                        <span
+                          style={{ color: CONDITION_HEX[asset.condition] ?? '#94a3b8' }}
+                        >
+                          {asset.condition}
+                        </span>{' '}
+                        · {asset.status}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                        <MapPin className="inline h-3 w-3 mr-1" />
+                        {asset.latitude.toFixed(4)}°N, {asset.longitude.toFixed(4)}°E
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onInspectIn3D(asset.id)}
+                      aria-label={`Inspect ${asset.name} in 3D`}
+                      className="shrink-0 rounded p-1.5 text-cyan-300 hover:bg-slate-800"
+                      title="Open in 3D Village"
+                    >
+                      <Box className="h-4 w-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}
