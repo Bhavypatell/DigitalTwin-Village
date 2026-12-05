@@ -17,12 +17,12 @@ interface AIAssistantViewProps {
 }
 
 const PRESET_PROMPTS = [
-  'Which areas are experiencing water shortages?',
-  'Which buildings require maintenance?',
-  'What happens if population increases by 15%?',
-  'How can electricity consumption be reduced?',
-  'Which infrastructure projects should be prioritized?',
-  'Is the available water storage sufficient?',
+  'Which area has the highest water demand?',
+  'Can the village support 20% population growth?',
+  'How much additional solar capacity may be required?',
+  'Which infrastructure needs maintenance?',
+  'Suggest ways to improve water efficiency.',
+  'Generate a village development report.',
 ];
 
 export function AIAssistantView({
@@ -94,12 +94,11 @@ export function AIAssistantView({
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
             Planning Advisory Desk · Grounded in Live SQLite Telemetry
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            AI Assistant
+          <h1 className="font-serif text-3xl sm:text-[34px] font-normal tracking-tight text-ink">
+            Village Intelligence Assistant
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Query village water reserves, electricity load, waste diversion, active alerts,
-            infrastructure condition, and capital budgets in plain language.
+            Ask questions. Understand resources. Plan better development.
           </p>
         </div>
 

@@ -68,14 +68,14 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
-            Demographic Model · 2016–2046 Trajectory
+            Demographic Model · Actual Baseline vs. 2031–2046 Forecast
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
-            Population &amp; Growth Projections
+            Population &amp; Households
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Forecast 5-year, 10-year, and 20-year resident counts, household expansion, and
-            drinking water demand for {village.name}.
+            Actual SQLite demographic baseline paired with 5-year, 10-year, and 20-year household
+            expansion and water demand forecasts for {village.name}.
           </p>
         </div>
         <button

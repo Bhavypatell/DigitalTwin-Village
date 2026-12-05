@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  Bell,
   Bot,
   Box,
   Building2,
@@ -21,58 +22,65 @@ import type { NavSection } from '../lib/types';
 
 export interface NavItemConfig {
   id: NavSection;
+  index: string;
   label: string;
   subtitle: string;
-  group: 'Village' | 'Systems' | 'Planning';
+  group: 'Spatial' | 'Systems' | 'Intelligence';
   icon: ComponentType<{ className?: string }>;
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'dashboard',
+    index: '01',
     label: 'Overview',
-    subtitle: 'Executive summary of village demographics, utilities, and capital works',
-    group: 'Village',
+    subtitle: 'A unified view of infrastructure, resources and sustainable development',
+    group: 'Spatial',
     icon: LayoutDashboard,
   },
   {
     id: 'village3d',
+    index: '02',
     label: '3D Village',
     subtitle: 'Interactive spatial master plan synchronized with live infrastructure records',
-    group: 'Village',
+    group: 'Spatial',
     icon: Box,
   },
   {
     id: 'geomap',
+    index: '03',
     label: 'Geographic Map',
     subtitle: 'Cartographic survey of village boundaries, corridors, and public facilities',
-    group: 'Village',
+    group: 'Spatial',
     icon: MapPin,
   },
-
   {
     id: 'population',
+    index: '04',
     label: 'Population',
-    subtitle: 'Multi-horizon demographic projections and household expansion curves',
+    subtitle: 'Demographic records, household distribution, and multi-horizon forecasts',
     group: 'Systems',
     icon: TrendingUp,
   },
   {
     id: 'water',
+    index: '05',
     label: 'Water Management',
-    subtitle: 'Overhead storage reserves, supply-demand balance, and leakage analysis',
+    subtitle: 'Storage reserves, daily supply-demand balance, and leakage simulations',
     group: 'Systems',
     icon: Droplets,
   },
   {
     id: 'electricity',
-    label: 'Electricity',
-    subtitle: 'Grid feeder capacity, solar microgrid output, and transformer load diagnostics',
+    index: '06',
+    label: 'Electricity & Solar',
+    subtitle: 'Grid feeder capacity, solar microgrid output, and transformer load status',
     group: 'Systems',
     icon: Zap,
   },
   {
     id: 'infrastructure',
+    index: '07',
     label: 'Infrastructure',
     subtitle: 'Authoritative registry of village buildings, utilities, and maintenance status',
     group: 'Systems',
@@ -80,45 +88,58 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'waste',
+    index: '08',
     label: 'Waste Management',
-    subtitle: 'Ward collection coverage, organic composting, and circular recovery metrics',
+    subtitle: 'Ward collection coverage, segregation, composting, and circular recovery',
     group: 'Systems',
     icon: Recycle,
   },
   {
     id: 'budget',
+    index: '09',
     label: 'Budget & Development',
-    subtitle: 'Itemized capital works estimates, sector allocations, and cost-benefit review',
+    subtitle: 'Allocated capital, itemized project estimates, and development progress',
     group: 'Systems',
     icon: IndianRupee,
   },
-
   {
     id: 'simulator',
+    index: '10',
     label: 'Simulations',
-    subtitle: 'What-if modeling for population growth, water, solar capacity, and fiscal impact',
-    group: 'Planning',
+    subtitle: 'Explore development scenarios and understand their impact before implementation',
+    group: 'Intelligence',
     icon: SlidersHorizontal,
   },
   {
     id: 'assistant',
+    index: '11',
     label: 'AI Assistant',
-    subtitle: 'Data-grounded village advisory for risk identification and development priorities',
-    group: 'Planning',
+    subtitle: 'Ask questions, understand village resources, and plan sustainable development',
+    group: 'Intelligence',
     icon: Bot,
   },
   {
+    id: 'alerts',
+    index: '12',
+    label: 'Alerts',
+    subtitle: 'Active infrastructure, water, power, waste, and fiscal advisories',
+    group: 'Intelligence',
+    icon: Bell,
+  },
+  {
     id: 'reports',
+    index: '13',
     label: 'Reports',
-    subtitle: 'Structured PDF dossiers compiled from live village records and active scenarios',
-    group: 'Planning',
+    subtitle: 'Structured PDF dossiers and data exports compiled from live village records',
+    group: 'Intelligence',
     icon: FileText,
   },
   {
     id: 'settings',
+    index: '14',
     label: 'Settings',
-    subtitle: 'Village master-plan defaults, utility capacities, and snapshot management',
-    group: 'Planning',
+    subtitle: 'Appearance preferences, village profile defaults, and dataset controls',
+    group: 'Intelligence',
     icon: Settings,
   },
 ];
@@ -148,11 +169,19 @@ export function SidebarNav({
   collapsed,
   onToggleCollapse,
 }: SidebarNavProps) {
-  const groups: Array<NavItemConfig['group']> = ['Village', 'Systems', 'Planning'];
+  const groups: Array<NavItemConfig['group']> = ['Spatial', 'Systems', 'Intelligence'];
+
+  const renderLogo = () => (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="16" height="16" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M2 11H18M9.5 2V18" stroke="currentColor" strokeWidth="1.2" />
+      <rect x="9.5" y="11" width="8.5" height="7" fill="var(--sw-accent)" />
+    </svg>
+  );
 
   const renderRailContent = (isCompact: boolean) => (
     <div className="flex h-full flex-col bg-surface border-r border-hairline text-ink">
-      {/* Architectural Monogram Header */}
+      {/* Swiss Architectural Wordmark Header */}
       <div
         className={`flex items-center justify-between border-b border-hairline h-16 ${
           isCompact ? 'px-2 justify-center' : 'px-4'
@@ -164,30 +193,22 @@ export function SidebarNav({
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="flex h-8 w-8 items-center justify-center rounded-[2px] bg-ink text-surface hover:bg-burgundy transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-hairline bg-stone text-ink hover:border-accent transition-colors"
           >
-            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" aria-hidden="true">
-              <rect x="2.5" y="2.5" width="15" height="15" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M2.5 11.5H17.5M10 2.5V17.5" stroke="currentColor" strokeWidth="1.2" />
-              <rect x="10" y="11.5" width="7.5" height="6" fill="#A34F42" />
-            </svg>
+            {renderLogo()}
           </button>
         ) : (
           <>
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-ink text-surface">
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" aria-hidden="true">
-                  <rect x="2.5" y="2.5" width="15" height="15" stroke="currentColor" strokeWidth="1.4" />
-                  <path d="M2.5 11.5H17.5M10 2.5V17.5" stroke="currentColor" strokeWidth="1.2" />
-                  <rect x="10" y="11.5" width="7.5" height="6" fill="#A34F42" />
-                </svg>
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-hairline-strong bg-stone text-ink">
+                {renderLogo()}
               </div>
               <div className="min-w-0">
-                <p className="font-display text-[15px] font-semibold text-ink leading-none truncate">
-                  DigitalTwin
+                <p className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-ink leading-none truncate">
+                  DIGITALTWIN
                 </p>
-                <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-ink-muted leading-none mt-1 truncate">
-                  Village Atlas
+                <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-ink-muted leading-none mt-1 truncate">
+                  VILLAGE
                 </p>
               </div>
             </div>
@@ -212,7 +233,7 @@ export function SidebarNav({
         )}
       </div>
 
-      {/* Structured Architectural Rail Navigation */}
+      {/* Swiss Numbered Navigation Rail */}
       <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto py-3">
         {groups.map((group, groupIdx) => (
           <div
@@ -229,7 +250,7 @@ export function SidebarNav({
                 const Icon = item.icon;
                 const active = activeSection === item.id;
                 const badgeCount =
-                  item.id === 'dashboard'
+                  item.id === 'alerts'
                     ? openAlertsCount
                     : item.id === 'infrastructure'
                       ? criticalCount
@@ -238,16 +259,17 @@ export function SidebarNav({
                   <li key={item.id}>
                     <button
                       type="button"
+                      data-testid={`nav-${item.id}`}
                       onClick={() => {
                         onSelect(item.id);
                         onCloseMobile();
                       }}
-                      title={isCompact ? item.label : undefined}
+                      title={isCompact ? `${item.index} — ${item.label}` : undefined}
                       aria-current={active ? 'page' : undefined}
                       className={`group flex w-full items-center rounded-[2px] transition-colors whitespace-nowrap ${
                         isCompact
                           ? 'justify-center p-2'
-                          : 'justify-between gap-2 px-2.5 py-2 text-[13px]'
+                          : 'justify-between gap-2 px-2.5 py-1.5 text-[13px]'
                       } ${
                         active
                           ? 'bg-stone text-ink font-semibold'
@@ -257,16 +279,23 @@ export function SidebarNav({
                       {isCompact ? (
                         <Icon
                           className={`h-4 w-4 ${
-                            active ? 'text-burgundy' : 'text-ink-muted group-hover:text-ink'
+                            active ? 'text-accent' : 'text-ink-muted group-hover:text-ink'
                           }`}
                         />
                       ) : (
                         <>
-                          <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`font-mono text-[10px] tabular-nums w-4 shrink-0 ${
+                                active ? 'text-accent font-semibold' : 'text-ink-subtle'
+                              }`}
+                            >
+                              {item.index}
+                            </span>
                             <Icon
                               className={`h-3.5 w-3.5 shrink-0 ${
                                 active
-                                  ? 'text-burgundy'
+                                  ? 'text-accent'
                                   : 'text-ink-muted group-hover:text-ink'
                               }`}
                             />
@@ -275,11 +304,9 @@ export function SidebarNav({
                           {badgeCount > 0 ? (
                             <span
                               className={`font-mono text-[11px] tabular-nums ${
-                                active
-                                  ? 'text-burgundy font-semibold'
-                                  : item.id === 'dashboard'
-                                    ? 'text-critical'
-                                    : 'text-burgundy'
+                                item.id === 'alerts'
+                                  ? 'text-critical font-semibold'
+                                  : 'text-accent font-medium'
                               }`}
                             >
                               {badgeCount}
@@ -287,7 +314,7 @@ export function SidebarNav({
                           ) : active ? (
                             <span
                               aria-hidden="true"
-                              className="h-1.5 w-1.5 bg-burgundy shrink-0"
+                              className="h-1.5 w-1.5 bg-accent shrink-0"
                             />
                           ) : null}
                         </>
@@ -304,7 +331,7 @@ export function SidebarNav({
       {/* Quiet Village Colophon */}
       <div
         className={`border-t border-hairline ${
-          isCompact ? 'p-2 flex justify-center' : 'px-4 py-3 bg-canvas/60'
+          isCompact ? 'p-2 flex justify-center' : 'px-4 py-3 bg-canvas/70'
         }`}
       >
         {isCompact ? (
@@ -332,8 +359,8 @@ export function SidebarNav({
   return (
     <>
       <aside
-        className={`hidden lg:block lg:shrink-0 lg:sticky lg:top-0 lg:h-screen transition-[width] duration-200 ${
-          collapsed ? 'lg:w-[60px]' : 'lg:w-[228px]'
+        className={`hidden lg:block lg:shrink-0 lg:sticky lg:top-0 lg:h-screen transition-[width] duration-150 ${
+          collapsed ? 'lg:w-[60px]' : 'lg:w-[244px]'
         }`}
       >
         {renderRailContent(collapsed)}
@@ -345,7 +372,7 @@ export function SidebarNav({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-60 max-w-[82vw] h-full border-r border-hairline">
+          <div className="relative z-10 w-64 max-w-[84vw] h-full border-r border-hairline">
             {renderRailContent(false)}
           </div>
         </div>

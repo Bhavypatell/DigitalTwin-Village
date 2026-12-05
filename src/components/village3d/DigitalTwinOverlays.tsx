@@ -179,7 +179,7 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#A34F42"
+            color="#365C45"
             y={0.22}
             thickness={0.42}
             opacity={1}
@@ -224,7 +224,7 @@ export function DigitalTwinOverlays({
                 asset.status === 'Maintenance Required' ||
                 asset.waterStatus === 'Low Pressure' ||
                 asset.electricityStatus === 'Voltage Drop');
-            const hex = isCritical ? '#B64F45' : isWarning ? '#C18B43' : '#687B65';
+            const hex = isCritical ? '#A94E45' : isWarning ? '#B58A4D' : '#587C5B';
 
             return (
               <group
@@ -280,7 +280,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width + 1.2}
                   depth={anchor.depth + 1.2}
-                  color={a.code === 'TRANSFORMER-001' ? '#B64F45' : '#C18B43'}
+                  color={a.code === 'TRANSFORMER-001' ? '#A94E45' : '#B58A4D'}
                   y={0.3}
                   thickness={0.44}
                   opacity={1}
@@ -304,7 +304,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width + 1.4}
                   depth={anchor.depth + 1.4}
-                  color="#A34F42"
+                  color="#A94E45"
                   y={0.32}
                   thickness={0.44}
                   opacity={1}
@@ -323,11 +323,11 @@ export function DigitalTwinOverlays({
               const anchor = resolveAssetAnchor(asset, customIndexMap.get(asset.code) ?? 0);
               const hex =
                 asset.condition === 'Critical'
-                  ? '#B64F45'
+                  ? '#A94E45'
                   : asset.condition === 'Moderate'
-                    ? '#C18B43'
+                    ? '#B58A4D'
                     : asset.condition === 'Optimal'
-                      ? '#687B65'
+                      ? '#587C5B'
                       : conditionToHex(asset.condition);
               const isCritical = asset.condition === 'Critical';
               const beaconBaseY = anchor.height + 1.4;
@@ -368,8 +368,8 @@ export function DigitalTwinOverlays({
                       <mesh position={[0, barHeight + 1.2, 0]} rotation={[0, Math.PI / 4, 0]}>
                         <octahedronGeometry args={[0.92, 0]} />
                         <meshStandardMaterial
-                          color="#B64F45"
-                          emissive="#B64F45"
+                          color="#A94E45"
+                          emissive="#A94E45"
                           emissiveIntensity={0.5}
                           roughness={0.3}
                         />
@@ -392,10 +392,10 @@ export function DigitalTwinOverlays({
               radius={pipe.leaking ? 0.32 : pipe.kind === 'raw' ? 0.26 : 0.23}
               color={
                 pipe.leaking
-                  ? '#A34F42'
+                  ? '#A94E45'
                   : pipe.kind === 'raw'
-                    ? '#3E5766'
-                    : '#526B7A'
+                    ? '#4B6675'
+                    : '#607C8C'
               }
               emissiveIntensity={pipe.leaking ? 0.44 : 0.24}
             />
@@ -422,7 +422,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={isSevere ? '#A34F42' : isWarn ? '#C18B43' : '#526B7A'}
+                  color={isSevere ? '#A94E45' : isWarn ? '#B58A4D' : '#607C8C'}
                   y={0.24}
                   thickness={0.4}
                 />

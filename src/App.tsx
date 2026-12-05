@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
-  ChevronDown,
   Menu,
+  Monitor,
+  Moon,
   RefreshCw,
   Search,
+  Sun,
   User,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
+import { useTheme, type ThemePreference } from './lib/theme';
 import { useVillageStore } from './store/villageStore';
 import { NAV_ITEMS, SidebarNav } from './components/SidebarNav';
 import { DashboardView } from './components/DashboardView';
@@ -23,6 +26,7 @@ import { WasteManagementView } from './components/WasteManagementView';
 import { BudgetView } from './components/BudgetView';
 import { ScenarioSimulatorView } from './components/ScenarioSimulatorView';
 import { AIAssistantView } from './components/AIAssistantView';
+import { AlertsView } from './components/AlertsView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import type { BudgetPayload, InfrastructurePayload } from './lib/api';
@@ -40,6 +44,7 @@ import type {
 } from './lib/types';
 
 export default function App() {
+  const { preference, setTheme } = useTheme();
   const {
     snapshot,
     syncVersion,
@@ -75,7 +80,6 @@ export default function App() {
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
   const [headerSearch, setHeaderSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [villageMenuOpen, setVillageMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const [waterSimInput, setWaterSimInput] = useState<WaterSimulationInput>({
@@ -124,6 +128,26 @@ export default function App() {
       )
       .slice(0, 6);
   }, [headerSearch, snapshot]);
+
+  const lastSyncTime = useMemo(() => {
+    if (!snapshot) return '—';
+    const latest = [
+      snapshot.village.updatedAt,
+      ...snapshot.infrastructure.map((a) => a.updatedAt),
+      ...snapshot.alerts.map((a) => a.updatedAt),
+    ]
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+    if (!latest) return 'Live';
+    const dt = new Date(latest);
+    if (Number.isNaN(dt.getTime())) return 'Live';
+    return dt.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }, [snapshot]);
 
   const handleApplyWaterBaseline = async (input: WaterSimulationInput) => {
     await updateVillage({
@@ -343,6 +367,16 @@ export default function App() {
   const openAlertsCount =
     snapshot?.alerts.filter((a) => a.status !== 'Resolved').length ?? 0;
 
+  const themeOptions: Array<{
+    id: ThemePreference;
+    label: string;
+    icon: typeof Sun;
+  }> = [
+    { id: 'light', label: 'Light', icon: Sun },
+    { id: 'dark', label: 'Dark', icon: Moon },
+    { id: 'system', label: 'System', icon: Monitor },
+  ];
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex">
       <SidebarNav
@@ -361,10 +395,10 @@ export default function App() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Editorial Architectural Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-hairline bg-surface px-4 sm:px-8 h-16">
-          {/* Left: Editorial Page Title & Concise Subtitle */}
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Swiss Editorial Top Header */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-hairline bg-surface px-3 sm:px-8 h-16">
+          {/* Left: Page Title, Village Name & Location */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -374,73 +408,26 @@ export default function App() {
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <p className="font-display text-base font-semibold text-ink leading-tight truncate">
-                {activeNavMeta?.label ?? 'Overview'}
-              </p>
-              <p className="hidden xl:block text-[11px] text-ink-muted leading-tight mt-0.5 truncate max-w-md">
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <p className="font-display text-sm sm:text-[15px] font-semibold text-ink leading-tight truncate">
+                  {activeNavMeta?.label ?? 'Overview'}
+                </p>
+                {snapshot && (
+                  <span className="hidden md:inline text-xs text-ink-muted truncate">
+                    / {snapshot.village.name} · {snapshot.village.district}, {snapshot.village.state}
+                  </span>
+                )}
+              </div>
+              <p className="hidden xl:block text-[11px] text-ink-muted leading-tight mt-0.5 truncate max-w-lg">
                 {activeNavMeta?.subtitle}
               </p>
             </div>
           </div>
 
-          {/* Right: Village Selector, Quick Asset Search, Connection Status, Alerts, Profile */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Village Selector Dropdown */}
+          {/* Right: Quick Search, Sync Status + Time, Appearance Switcher, Alerts, Profile */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Quick Asset Search */}
             <div className="relative hidden md:block">
-              <button
-                type="button"
-                onClick={() => {
-                  setVillageMenuOpen((o) => !o);
-                  setProfileMenuOpen(false);
-                }}
-                aria-expanded={villageMenuOpen}
-                aria-label="Select active village"
-                className="inline-flex items-center gap-2 rounded-[2px] border border-hairline bg-canvas/70 hover:bg-stone px-3 py-1.5 text-xs text-ink transition-colors whitespace-nowrap"
-              >
-                <span className="font-medium truncate max-w-[160px]">
-                  {snapshot?.village.name ?? 'Sundarpur Model Village'}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
-              </button>
-              {villageMenuOpen && snapshot && (
-                <div className="absolute right-0 mt-1.5 w-64 rounded-[2px] border border-hairline bg-surface p-3 shadow-sm z-40">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-                    Active Atlas Dataset
-                  </p>
-                  <p className="mt-1 font-display text-sm font-semibold text-ink">
-                    {snapshot.village.name}
-                  </p>
-                  <p className="text-xs text-ink-secondary mt-0.5">
-                    {snapshot.village.district}, {snapshot.village.state}
-                  </p>
-                  <p className="font-mono text-[11px] text-ink-muted mt-1 tabular-nums">
-                    {snapshot.village.latitude.toFixed(4)}°N, {snapshot.village.longitude.toFixed(4)}°E
-                  </p>
-                  <div className="mt-3 pt-2.5 border-t border-hairline flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVillageMenuOpen(false);
-                        setActiveSection('settings');
-                      }}
-                      className="text-xs font-medium text-burgundy hover:underline"
-                    >
-                      Configure Village
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVillageMenuOpen(false)}
-                      className="text-xs text-ink-muted hover:text-ink"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Functional Quick Asset Search */}
-            <div className="relative hidden sm:block">
               <div className="relative flex items-center">
                 <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted" />
                 <label htmlFor="header-asset-search" className="sr-only">
@@ -456,8 +443,8 @@ export default function App() {
                     setHeaderSearch(e.target.value);
                     setSearchOpen(true);
                   }}
-                  placeholder="Search ID or facility..."
-                  className="w-40 xl:w-52 rounded-[2px] border border-hairline bg-canvas/70 pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-burgundy focus:bg-surface focus:outline-none transition-colors"
+                  placeholder="Search ID or asset..."
+                  className="w-36 xl:w-44 rounded-[2px] border border-hairline bg-canvas/80 pl-8 pr-6 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none transition-colors"
                 />
                 {headerSearch && (
                   <button
@@ -485,7 +472,7 @@ export default function App() {
                           e.preventDefault();
                           handleInspectAssetIn3D(asset.id);
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-stone/60 transition-colors flex items-center justify-between gap-2"
+                        className="w-full text-left px-3 py-2 hover:bg-stone/70 transition-colors flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-medium text-ink truncate">{asset.name}</p>
@@ -511,53 +498,90 @@ export default function App() {
               )}
             </div>
 
-            {/* Backend Connection Status */}
+            {/* Live Connection Status & Last Sync Time */}
             <div
               data-testid="sync-connection-status"
               data-connection-state={connectionStatus}
               data-sync-version={syncVersion}
-              className={`inline-flex items-center gap-1.5 border border-hairline rounded-[2px] bg-canvas/60 px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap ${
+              className={`hidden sm:inline-flex items-center gap-1.5 border border-hairline rounded-[2px] bg-canvas/70 px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap tabular-nums ${
                 connectionStatus === 'Connected'
                   ? 'text-success'
                   : connectionStatus === 'Reconnecting'
                     ? 'text-warning'
                     : 'text-critical'
               }`}
-              title={`Live SQLite sync (${connectionStatus}, rev ${syncVersion})`}
+              title={`Live SQLite sync (${connectionStatus}, rev ${syncVersion}, synced ${lastSyncTime})`}
             >
               {connectionStatus === 'Offline' ? (
                 <WifiOff className="h-3.5 w-3.5" />
               ) : (
                 <Wifi className="h-3.5 w-3.5" />
               )}
-              <span className="hidden md:inline">{connectionStatus}</span>
+              <span className="hidden lg:inline">{connectionStatus}</span>
+              <span className="hidden 2xl:inline text-ink-muted">· {lastSyncTime}</span>
+            </div>
+
+            {/* Light / Dark / System Appearance Control */}
+            <div
+              role="group"
+              aria-label="Appearance theme"
+              data-testid="theme-switcher"
+              className="inline-flex items-center rounded-[2px] border border-hairline bg-canvas/70 p-0.5 shrink-0"
+            >
+              {themeOptions.map((opt) => {
+                const Icon = opt.icon;
+                const active = preference === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`theme-btn-${opt.id}`}
+                    aria-pressed={active}
+                    aria-label={`${opt.label} appearance`}
+                    title={`${opt.label} mode`}
+                    onClick={() => setTheme(opt.id)}
+                    className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-surface text-ink border border-hairline-strong'
+                        : 'text-ink-muted hover:text-ink border border-transparent'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" />
+                    <span className="hidden xl:inline">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Notifications / Alerts Trigger */}
-            {openAlertsCount > 0 && (
-              <button
-                type="button"
-                data-testid="header-alerts-btn"
-                onClick={() => setActiveSection('dashboard')}
-                className="inline-flex items-center gap-1.5 rounded-[2px] border border-hairline bg-surface hover:bg-stone px-2.5 py-1.5 text-xs font-medium text-ink transition-colors whitespace-nowrap"
-              >
-                <Bell className="h-3.5 w-3.5 text-burgundy" />
-                <span className="font-mono text-[11px] tabular-nums">{openAlertsCount}</span>
-                <span className="hidden sm:inline">Alerts</span>
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="header-alerts-btn"
+              onClick={() => setActiveSection('alerts')}
+              aria-label={`View alerts (${openAlertsCount} active)`}
+              className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                activeSection === 'alerts'
+                  ? 'border-accent bg-stone text-ink'
+                  : 'border-hairline bg-surface hover:bg-stone text-ink'
+              }`}
+            >
+              <Bell
+                className={`h-3.5 w-3.5 ${
+                  openAlertsCount > 0 ? 'text-critical' : 'text-ink-muted'
+                }`}
+              />
+              <span className="font-mono text-[11px] tabular-nums">{openAlertsCount}</span>
+              <span className="hidden sm:inline">Alerts</span>
+            </button>
 
             {/* User Profile Menu */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setProfileMenuOpen((o) => !o);
-                  setVillageMenuOpen(false);
-                }}
+                onClick={() => setProfileMenuOpen((o) => !o)}
                 aria-expanded={profileMenuOpen}
                 aria-label="Planner profile"
-                className="inline-flex items-center gap-2 rounded-[2px] border border-hairline bg-surface hover:bg-stone px-2 py-1.5 text-xs text-ink transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-hairline bg-surface hover:bg-stone px-2 py-1.5 text-xs text-ink transition-colors whitespace-nowrap"
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-[2px] bg-ink text-surface font-mono text-[10px] font-medium">
                   GP
@@ -577,7 +601,7 @@ export default function App() {
                         setProfileMenuOpen(false);
                         setActiveSection('reports');
                       }}
-                      className="text-left text-xs text-ink-secondary hover:text-burgundy"
+                      className="text-left text-xs text-ink-secondary hover:text-accent"
                     >
                       Export Village Report
                     </button>
@@ -587,9 +611,9 @@ export default function App() {
                         setProfileMenuOpen(false);
                         setActiveSection('settings');
                       }}
-                      className="text-left text-xs text-ink-secondary hover:text-burgundy"
+                      className="text-left text-xs text-ink-secondary hover:text-accent"
                     >
-                      Platform Settings
+                      Appearance &amp; Settings
                     </button>
                   </div>
                 </div>
@@ -637,7 +661,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void refreshSnapshot(true)}
-                className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy px-4 py-2 text-xs font-medium text-surface hover:bg-burgundy-hover"
+                className="inline-flex items-center gap-2 rounded-[2px] bg-accent px-4 py-2 text-xs font-medium text-accent-ink hover:bg-accent-hover"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Retry Connection
               </button>
@@ -747,6 +771,14 @@ export default function App() {
                   initialPrompt={pendingAiPrompt}
                   onClearInitialPrompt={() => setPendingAiPrompt(null)}
                   onAsk={handleAskAI}
+                />
+              )}
+
+              {activeSection === 'alerts' && (
+                <AlertsView
+                  snapshot={snapshot}
+                  onUpdateAlertStatus={handleUpdateAlertStatus}
+                  onInspectAssetIn3D={handleInspectAssetIn3D}
                 />
               )}
 

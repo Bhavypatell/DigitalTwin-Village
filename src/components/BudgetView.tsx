@@ -98,14 +98,14 @@ export function BudgetView({
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
-            Capital Works &amp; Fiscal Allocation · INR Schedule
+            Capital Works &amp; Fiscal Allocation · Allocated vs. Estimated Schedule
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
-            Budget &amp; Development
+            Village Development
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Manage itemized project estimates in INR, review sector allocations, and compare
-            village infrastructure scenarios by capital efficiency.
+            Track allocated village budget, itemized estimated project costs in INR, sector
+            allocations, and infrastructure expansion progress.
           </p>
         </div>
 

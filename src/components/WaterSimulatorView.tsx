@@ -259,7 +259,7 @@ export function WaterSimulatorView({
             Hydrological Systems · ESR &amp; Distribution Network
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
-            Water Management
+            Water Intelligence
           </h1>
           <p className="mt-1 max-w-xl text-sm text-ink-secondary">
             Monitor overhead tank storage, daily water supply and demand, leakage losses, and ward
@@ -371,73 +371,73 @@ export function WaterSimulatorView({
           >
             <line x1="175" y1="62" x2="255" y2="62" stroke={chartPalette.blueprint} strokeWidth="2" />
             <line x1="445" y1="62" x2="535" y2="62" stroke={chartPalette.blueprint} strokeWidth="2" />
-            <line x1="725" y1="62" x2="775" y2="62" stroke={chartPalette.archGreen} strokeWidth="2" />
+            <line x1="725" y1="62" x2="775" y2="62" stroke={chartPalette.accent} strokeWidth="2" />
             <path
               d="M 490 62 L 490 124 L 535 124"
               fill="none"
-              stroke={chartPalette.burgundy}
+              stroke={chartPalette.critical}
               strokeWidth="1.75"
               strokeDasharray="5 4"
             />
 
             {/* Node 1: Gross Supply */}
-            <rect x="8" y="22" width="167" height="80" rx="2" fill="#E7E2D8" stroke="#BDB5A8" strokeWidth="1" />
-            <text x="20" y="42" fill="#77736D" fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+            <rect x="8" y="22" width="167" height="80" rx="2" fill={chartPalette.surfaceAlt} stroke={chartPalette.borderStrong} strokeWidth="1" />
+            <text x="20" y="42" fill={chartPalette.inkMuted} fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
               GROSS SUPPLY
             </text>
-            <text x="20" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="20" y="68" fill={chartPalette.ink} fontSize="19" fontWeight="600" fontFamily="Manrope, sans-serif">
               {grossKl} kL/d
             </text>
-            <text x="20" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+            <text x="20" y="88" fill={chartPalette.inkSecondary} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               {snapshot.waterResources.length} Active Sources
             </text>
 
             {/* Node 2: Treatment + Tank */}
-            <rect x="255" y="22" width="190" height="80" rx="2" fill="#FAF9F5" stroke={chartPalette.blueprint} strokeWidth="1.3" />
+            <rect x="255" y="22" width="190" height="80" rx="2" fill={chartPalette.surface} stroke={chartPalette.blueprint} strokeWidth="1.3" />
             <text x="267" y="42" fill={chartPalette.blueprint} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               TREATMENT &amp; ESR TANK
             </text>
-            <text x="267" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="267" y="68" fill={chartPalette.ink} fontSize="19" fontWeight="600" fontFamily="Manrope, sans-serif">
               {storageStats.storageFillPct}% Full
             </text>
-            <text x="267" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+            <text x="267" y="88" fill={chartPalette.inkSecondary} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               {(storageStats.currentStorageLiters / 1000).toFixed(0)}/{(storageStats.capacityLiters / 1000).toFixed(0)} kL · {storageStats.reserveHours}h
             </text>
 
             {/* Node 3: Effective Delivery */}
-            <rect x="535" y="22" width="190" height="80" rx="2" fill="#FAF9F5" stroke={chartPalette.archGreen} strokeWidth="1.3" />
-            <text x="547" y="42" fill={chartPalette.archGreen} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+            <rect x="535" y="22" width="190" height="80" rx="2" fill={chartPalette.surface} stroke={chartPalette.accent} strokeWidth="1.3" />
+            <text x="547" y="42" fill={chartPalette.accent} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               EFFECTIVE DELIVERY
             </text>
-            <text x="547" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="547" y="68" fill={chartPalette.ink} fontSize="19" fontWeight="600" fontFamily="Manrope, sans-serif">
               {effKl} kL/d
             </text>
-            <text x="547" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+            <text x="547" y="88" fill={chartPalette.inkSecondary} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               vs {demandKl} kL/d demand
             </text>
 
             {/* Node 4: Village Wards */}
-            <rect x="775" y="22" width="136" height="80" rx="2" fill="#E7E2D8" stroke="#BDB5A8" strokeWidth="1" />
-            <text x="786" y="42" fill="#77736D" fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+            <rect x="775" y="22" width="136" height="80" rx="2" fill={chartPalette.surfaceAlt} stroke={chartPalette.borderStrong} strokeWidth="1" />
+            <text x="786" y="42" fill={chartPalette.inkMuted} fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
               VILLAGE WARDS
             </text>
             <text
               x="786"
               y="68"
-              fill={result.dailyShortageLpd > 0 ? chartPalette.critical : chartPalette.archGreen}
+              fill={result.dailyShortageLpd > 0 ? chartPalette.critical : chartPalette.ok}
               fontSize="17"
               fontWeight="600"
-              fontFamily="Playfair Display, Georgia, serif"
+              fontFamily="Manrope, sans-serif"
             >
               {result.dailyShortageLpd > 0 ? `-${(result.dailyShortageLpd / 1000).toFixed(1)} kL` : 'Balanced'}
             </text>
-            <text x="786" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+            <text x="786" y="88" fill={chartPalette.inkSecondary} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               {simInput.population.toLocaleString('en-IN')} pop.
             </text>
 
             {/* Branch: Leakage Loss */}
-            <rect x="535" y="108" width="248" height="36" rx="2" fill="#FAF9F5" stroke={chartPalette.burgundy} strokeWidth="1.1" strokeDasharray="4 3" />
-            <text x="548" y="130" fill={chartPalette.burgundy} fontSize="10.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+            <rect x="535" y="108" width="248" height="36" rx="2" fill={chartPalette.surface} stroke={chartPalette.critical} strokeWidth="1.1" strokeDasharray="4 3" />
+            <text x="548" y="130" fill={chartPalette.critical} fontSize="10.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               LOSS: {lossKl} kL/d ({simInput.distributionLossPct.toFixed(1)}%)
             </text>
           </svg>

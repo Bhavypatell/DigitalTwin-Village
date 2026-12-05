@@ -128,7 +128,9 @@ export function ElectricityView({
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
             Electrical Systems · 11kV Distribution &amp; Solar PV Microgrid
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">Electricity</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+            Energy Intelligence
+          </h1>
           <p className="mt-1 text-sm text-ink-secondary">
             Monitor 11kV grid supply, village solar generation, transformer loading, and outage
             resilience.
@@ -284,8 +286,8 @@ export function ElectricityView({
               strokeWidth="2"
               strokeDasharray={village.outageSimulated ? '5 4' : undefined}
             />
-            <line x1="195" y1="126" x2="310" y2="126" stroke={chartPalette.archGreen} strokeWidth="2" />
-            <line x1="310" y1="24" x2="310" y2="146" stroke="#BDB5A8" strokeWidth="3.5" />
+            <line x1="195" y1="126" x2="310" y2="126" stroke={chartPalette.accent} strokeWidth="2" />
+            <line x1="310" y1="24" x2="310" y2="146" stroke={chartPalette.borderStrong} strokeWidth="3.5" />
 
             {/* Source 1: 11kV Utility Feeder */}
             <rect
@@ -294,7 +296,7 @@ export function ElectricityView({
               width="187"
               height="60"
               rx="2"
-              fill="#FAF9F5"
+              fill={chartPalette.surface}
               stroke={village.outageSimulated ? chartPalette.critical : chartPalette.blueprint}
               strokeWidth="1.3"
             />
@@ -308,16 +310,16 @@ export function ElectricityView({
             >
               11KV GRID FEEDER
             </text>
-            <text x="20" y="57" fill="#282725" fontSize="16" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="20" y="57" fill={chartPalette.ink} fontSize="16" fontWeight="600" fontFamily="Manrope, sans-serif">
               {village.outageSimulated ? '0 kWh (Offline)' : `${gridKwh.toLocaleString()} kWh`}
             </text>
 
             {/* Source 2: Solar Microgrid */}
-            <rect x="8" y="96" width="187" height="60" rx="2" fill="#FAF9F5" stroke={chartPalette.archGreen} strokeWidth="1.3" />
-            <text x="20" y="116" fill={chartPalette.archGreen} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+            <rect x="8" y="96" width="187" height="60" rx="2" fill={chartPalette.surface} stroke={chartPalette.accent} strokeWidth="1.3" />
+            <text x="20" y="116" fill={chartPalette.accent} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               SOLAR PV MICROGRID
             </text>
-            <text x="20" y="139" fill="#282725" fontSize="16" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="20" y="139" fill={chartPalette.ink} fontSize="16" fontWeight="600" fontFamily="Manrope, sans-serif">
               {simResult.effectiveSolarKwh.toLocaleString()} kWh
             </text>
 
@@ -329,16 +331,16 @@ export function ElectricityView({
                 ? chartPalette.critical
                 : tx.loadPct >= 88
                   ? chartPalette.warning
-                  : chartPalette.archGreen;
+                  : chartPalette.ok;
               return (
                 <g key={tx.id}>
                   <line x1="310" y1={cy} x2="395" y2={cy} stroke={txStroke} strokeWidth="1.8" />
                   <line x1="645" y1={cy} x2="725" y2={cy} stroke={txStroke} strokeWidth="1.8" />
-                  <rect x="395" y={y} width="250" height="40" rx="2" fill="#E7E2D8" stroke={txStroke} strokeWidth="1.2" />
-                  <text x="408" y={y + 16} fill="#53504B" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                  <rect x="395" y={y} width="250" height="40" rx="2" fill={chartPalette.surfaceAlt} stroke={txStroke} strokeWidth="1.2" />
+                  <text x="408" y={y + 16} fill={chartPalette.inkSecondary} fontSize="10" fontFamily="IBM Plex Mono, monospace">
                     {tx.code} · {tx.capacityKva} kVA · {tx.temperatureC}°C
                   </text>
-                  <text x="408" y={y + 32} fill="#282725" fontSize="11.5" fontWeight="600" fontFamily="DM Sans, sans-serif">
+                  <text x="408" y={y + 32} fill={chartPalette.ink} fontSize="11.5" fontWeight="600" fontFamily="Inter, sans-serif">
                     {village.outageSimulated ? 'Offline' : `Load ${tx.loadPct}% · ${tx.status}`}
                   </text>
                 </g>
@@ -346,19 +348,19 @@ export function ElectricityView({
             })}
 
             {/* Right Load Collector Bus & Village Demand */}
-            <line x1="725" y1="34" x2="725" y2="138" stroke="#BDB5A8" strokeWidth="3" />
-            <line x1="725" y1="86" x2="758" y2="86" stroke={chartPalette.burgundy} strokeWidth="2" />
-            <rect x="758" y="40" width="154" height="92" rx="2" fill="#FAF9F5" stroke={chartPalette.burgundy} strokeWidth="1.3" />
-            <text x="770" y="60" fill={chartPalette.burgundy} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+            <line x1="725" y1="34" x2="725" y2="138" stroke={chartPalette.borderStrong} strokeWidth="3" />
+            <line x1="725" y1="86" x2="758" y2="86" stroke={chartPalette.earth} strokeWidth="2" />
+            <rect x="758" y="40" width="154" height="92" rx="2" fill={chartPalette.surface} stroke={chartPalette.earth} strokeWidth="1.3" />
+            <text x="770" y="60" fill={chartPalette.earth} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               VILLAGE LOAD
             </text>
-            <text x="770" y="88" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+            <text x="770" y="88" fill={chartPalette.ink} fontSize="19" fontWeight="600" fontFamily="Manrope, sans-serif">
               {simResult.totalDemandKwh.toLocaleString()}
             </text>
-            <text x="770" y="106" fill="#77736D" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+            <text x="770" y="106" fill={chartPalette.inkMuted} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               kWh/day total
             </text>
-            <text x="770" y="122" fill={chartPalette.archGreen} fontSize="10.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+            <text x="770" y="122" fill={chartPalette.ok} fontSize="10.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
               {simResult.availabilityPct}% met
             </text>
           </svg>

@@ -149,29 +149,31 @@ export function DashboardView({
       {/* Editorial Masthead — Village Intelligence */}
       <section className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between border-b border-hairline pb-6">
         <div className="space-y-2.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">
-            <span className="text-burgundy font-medium">Village Intelligence</span>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">
+            <span className="text-accent font-medium">Village / Resource Intelligence</span>
+            <span className="text-hairline-strong">/</span>
+            <span>{village.name}</span>
             <span className="text-hairline-strong">/</span>
             <span>
               {districtDisplay}, {village.state}
             </span>
-            <span className="text-hairline-strong">/</span>
-            <span className="tabular-nums">
-              {village.latitude.toFixed(4)}°N, {village.longitude.toFixed(4)}°E
-            </span>
+            {village.isDemoData && (
+              <>
+                <span className="text-hairline-strong">/</span>
+                <span className="text-earth">Demo Dataset</span>
+              </>
+            )}
           </div>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink leading-[1.12]">
-            {village.name}
+          <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-tight text-ink leading-[1.12]">
+            Village Intelligence
           </h1>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
-            <span>
-              Unified civic digital twin covering water, power, built infrastructure, waste
-              recovery, and rural capital works.
-            </span>
+            <span>A unified view of infrastructure, resources and sustainable development.</span>
             <span className="font-mono text-[11px] text-ink-muted tabular-nums">
-              SYNC {connectionStatus.toUpperCase()} · REV {syncVersion} · {lastUpdatedLabel}
+              {village.latitude.toFixed(4)}°N, {village.longitude.toFixed(4)}°E · SYNC{' '}
+              {connectionStatus.toUpperCase()} · REV {syncVersion} · {lastUpdatedLabel}
             </span>
           </div>
         </div>
@@ -180,7 +182,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate('village3d')}
-            className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy text-surface hover:bg-burgundy-hover px-4 py-2.5 text-xs font-medium transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-accent text-accent-ink hover:bg-accent-hover px-4 py-2.5 text-xs font-medium transition-colors whitespace-nowrap"
           >
             <Box className="h-3.5 w-3.5" />
             Open 3D Village
@@ -621,28 +623,37 @@ export function DashboardView({
                 Active Alerts &amp; Advisories
               </h2>
             </div>
-            <div className="flex items-center border border-hairline rounded-[2px] bg-stone/50 p-0.5 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center border border-hairline rounded-[2px] bg-stone/50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAlertFilter('active')}
+                  className={`rounded-[2px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    alertFilter === 'active'
+                      ? 'bg-surface text-ink border border-hairline'
+                      : 'text-ink-muted hover:text-ink border border-transparent'
+                  }`}
+                >
+                  Active ({kpis.openAlertsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlertFilter('all')}
+                  className={`rounded-[2px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    alertFilter === 'all'
+                      ? 'bg-surface text-ink border border-hairline'
+                      : 'text-ink-muted hover:text-ink border border-transparent'
+                  }`}
+                >
+                  All ({alerts.length})
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => setAlertFilter('active')}
-                className={`rounded-[2px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  alertFilter === 'active'
-                    ? 'bg-surface text-ink border border-hairline'
-                    : 'text-ink-muted hover:text-ink border border-transparent'
-                }`}
+                onClick={() => onNavigate('alerts')}
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline whitespace-nowrap"
               >
-                Active ({kpis.openAlertsCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setAlertFilter('all')}
-                className={`rounded-[2px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  alertFilter === 'all'
-                    ? 'bg-surface text-ink border border-hairline'
-                    : 'text-ink-muted hover:text-ink border border-transparent'
-                }`}
-              >
-                All ({alerts.length})
+                All Alerts <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

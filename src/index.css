@@ -1,76 +1,113 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  /* Editorial Architecture — Warm Off-White, Stone, Ivory & Burgundy Palette */
-  --ea-canvas: #F0EDE5;
-  --ea-stone: #E7E2D8;
-  --ea-surface: #FAF9F5;
-  --ea-surface-hover: #EBE6DC;
-  --ea-ink: #282725;
-  --ea-ink-secondary: #53504B;
-  --ea-ink-muted: #77736D;
-  --ea-burgundy: #A34F42;
-  --ea-burgundy-hover: #8B3F33;
-  --ea-green: #687B65;
-  --ea-green-hover: #566853;
-  --ea-blueprint: #526B7A;
-  --ea-border: #D8D2C8;
-  --ea-border-strong: #BDB5A8;
-  --ea-success: #607E60;
-  --ea-warning: #C18B43;
-  --ea-critical: #B64F45;
-  --ea-white: #FAF9F5;
+  /* Swiss Editorial — Light Mode */
+  --sw-bg: #F5F5F0;
+  --sw-bg-alt: #EBECE5;
+  --sw-surface: #FFFFFF;
+  --sw-surface-alt: #F0F1EA;
+  --sw-surface-hover: #E7E9E0;
+  --sw-ink: #242923;
+  --sw-ink-secondary: #5E645A;
+  --sw-ink-muted: #74796F;
+  --sw-ink-subtle: #92968E;
+  --sw-accent: #365C45;
+  --sw-accent-hover: #2A4936;
+  --sw-accent-ink: #FFFFFF;
+  --sw-accent-secondary: #748B72;
+  --sw-blue: #607C8C;
+  --sw-earth: #A58B6C;
+  --sw-border: #D9DDD4;
+  --sw-border-strong: #BEC4B8;
+  --sw-success: #587C5B;
+  --sw-warning: #B58A4D;
+  --sw-critical: #A94E45;
+  color-scheme: light;
+}
+
+.dark {
+  /* Swiss Editorial — Dark Mode */
+  --sw-bg: #171B18;
+  --sw-bg-alt: #202621;
+  --sw-surface: #252C27;
+  --sw-surface-alt: #2B342D;
+  --sw-surface-hover: #323D35;
+  --sw-ink: #E8EAE3;
+  --sw-ink-secondary: #A7AEA3;
+  --sw-ink-muted: #8C958B;
+  --sw-ink-subtle: #7F897F;
+  --sw-accent: #91AE91;
+  --sw-accent-hover: #A6B99A;
+  --sw-accent-ink: #171B18;
+  --sw-accent-secondary: #A6B99A;
+  --sw-blue: #8AA6B6;
+  --sw-earth: #B49A79;
+  --sw-border: #3B453D;
+  --sw-border-strong: #4F5C52;
+  --sw-success: #8EAF8C;
+  --sw-warning: #D1A86B;
+  --sw-critical: #D17D72;
+  color-scheme: dark;
 }
 
 @theme {
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Manrope", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "DM Serif Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Editorial Architecture primary tokens */
-  --color-canvas: var(--ea-canvas);
-  --color-stone: var(--ea-stone);
-  --color-surface: var(--ea-surface);
-  --color-surface-alt: var(--ea-stone);
-  --color-surface-hover: var(--ea-surface-hover);
-  --color-ink: var(--ea-ink);
-  --color-ink-secondary: var(--ea-ink-secondary);
-  --color-ink-muted: var(--ea-ink-muted);
-  --color-burgundy: var(--ea-burgundy);
-  --color-burgundy-hover: var(--ea-burgundy-hover);
-  --color-arch-green: var(--ea-green);
-  --color-blueprint: var(--ea-blueprint);
-  --color-hairline: var(--ea-border);
-  --color-hairline-strong: var(--ea-border-strong);
-  --color-success: var(--ea-success);
-  --color-warning: var(--ea-warning);
-  --color-critical: var(--ea-critical);
+  /* Swiss Editorial primary tokens */
+  --color-canvas: var(--sw-bg);
+  --color-stone: var(--sw-surface-alt);
+  --color-surface: var(--sw-surface);
+  --color-surface-alt: var(--sw-surface-alt);
+  --color-surface-hover: var(--sw-surface-hover);
+  --color-bg-alt: var(--sw-bg-alt);
+  --color-ink: var(--sw-ink);
+  --color-ink-secondary: var(--sw-ink-secondary);
+  --color-ink-muted: var(--sw-ink-muted);
+  --color-ink-subtle: var(--sw-ink-subtle);
+  --color-accent: var(--sw-accent);
+  --color-accent-hover: var(--sw-accent-hover);
+  --color-accent-ink: var(--sw-accent-ink);
+  --color-earth: var(--sw-earth);
+  --color-blueprint: var(--sw-blue);
+  --color-hairline: var(--sw-border);
+  --color-hairline-strong: var(--sw-border-strong);
+  --color-success: var(--sw-success);
+  --color-warning: var(--sw-warning);
+  --color-critical: var(--sw-critical);
 
   /* Mapped semantic utilities across modules */
-  --color-primary: var(--ea-burgundy);
-  --color-primary-hover: var(--ea-burgundy-hover);
-  --color-sage: var(--ea-green);
-  --color-terracotta: var(--ea-burgundy);
-  --color-water: var(--ea-blueprint);
-  --color-forest: var(--ea-green);
-  --color-olive: var(--ea-green);
-  --color-signal: var(--ea-burgundy);
-  --color-signal-fill: var(--ea-burgundy);
-  --color-blueprint-fill: var(--ea-blueprint);
-  --color-ok: var(--ea-success);
-  --color-limestone: var(--ea-canvas);
-  --color-warmwhite: var(--ea-white);
-  --color-graphite: var(--ea-ink);
+  --color-burgundy: var(--sw-accent);
+  --color-burgundy-hover: var(--sw-accent-hover);
+  --color-arch-green: var(--sw-accent-secondary);
+  --color-primary: var(--sw-accent);
+  --color-primary-hover: var(--sw-accent-hover);
+  --color-sage: var(--sw-accent-secondary);
+  --color-terracotta: var(--sw-earth);
+  --color-water: var(--sw-blue);
+  --color-forest: var(--sw-accent);
+  --color-olive: var(--sw-accent-secondary);
+  --color-signal: var(--sw-accent);
+  --color-signal-fill: var(--sw-accent);
+  --color-blueprint-fill: var(--sw-blue);
+  --color-ok: var(--sw-success);
+  --color-limestone: var(--sw-bg);
+  --color-warmwhite: var(--sw-surface);
+  --color-graphite: var(--sw-ink);
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: var(--ea-canvas);
-    color: var(--ea-ink);
+    background-color: var(--sw-bg);
+    color: var(--sw-ink);
     -webkit-font-smoothing: antialiased;
+    transition: background-color 150ms ease, color 150ms ease;
   }
 
   h1,
@@ -78,16 +115,25 @@
   h3 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   h4 {
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     text-wrap: balance;
   }
 
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
   input[type="range"] {
-    accent-color: var(--ea-burgundy);
+    accent-color: var(--sw-accent);
+  }
+
+  select option {
+    background-color: var(--sw-surface);
+    color: var(--sw-ink);
   }
 }
 
@@ -95,78 +141,90 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Architectural hairline scrollbars */
+/* Swiss hairline scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--ea-canvas);
+  background: var(--sw-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CCC5B9;
+  background: var(--sw-border-strong);
   border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ea-ink-muted);
+  background: var(--sw-ink-muted);
 }
 
-/* Urban-planning editorial styling for Leaflet GIS */
+/* Swiss Cartographic styling for Leaflet GIS (Light & Dark modes) */
 .leaflet-container {
-  background: #E7E2D8;
+  background: var(--sw-bg-alt);
   font-family: var(--font-sans);
 }
 
 .leaflet-tile-pane {
-  filter: saturate(0.38) sepia(0.16) contrast(0.97) brightness(1.01);
+  filter: saturate(0.28) contrast(0.98) brightness(1.01);
+}
+
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.24) brightness(0.84) contrast(0.94);
 }
 
 .leaflet-popup-content-wrapper {
-  background: #FAF9F5;
-  color: #282725;
-  border: 1px solid #D8D2C8;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  border: 1px solid var(--sw-border);
   border-radius: 2px;
-  box-shadow: 0 4px 12px rgba(40, 39, 37, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
 .leaflet-popup-tip {
-  background: #FAF9F5;
-  border: 1px solid #D8D2C8;
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-border);
+}
+
+.leaflet-popup-close-button {
+  color: var(--sw-ink-muted) !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: var(--sw-ink) !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(250, 249, 245, 0.92) !important;
-  color: #77736D !important;
+  background: var(--sw-surface) !important;
+  color: var(--sw-ink-muted) !important;
   font-family: var(--font-mono) !important;
   font-size: 10px !important;
-  border-top: 1px solid #D8D2C8 !important;
-  border-left: 1px solid #D8D2C8 !important;
+  border-top: 1px solid var(--sw-border) !important;
+  border-left: 1px solid var(--sw-border) !important;
 }
 
 .leaflet-control-attribution a {
-  color: #526B7A !important;
+  color: var(--sw-blue) !important;
 }
 
 .leaflet-bar {
-  border: 1px solid #D8D2C8 !important;
+  border: 1px solid var(--sw-border) !important;
   border-radius: 2px !important;
   box-shadow: none !important;
   overflow: hidden;
 }
 
 .leaflet-bar a {
-  background-color: #FAF9F5 !important;
-  color: #282725 !important;
-  border-bottom: 1px solid #D8D2C8 !important;
+  background-color: var(--sw-surface) !important;
+  color: var(--sw-ink) !important;
+  border-bottom: 1px solid var(--sw-border) !important;
   border-radius: 0 !important;
 }
 
 .leaflet-bar a:hover {
-  background-color: #E7E2D8 !important;
-  color: #A34F42 !important;
+  background-color: var(--sw-surface-alt) !important;
+  color: var(--sw-accent) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

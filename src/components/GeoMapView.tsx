@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Box, Layers, MapPin } from 'lucide-react';
+import { Box, Layers, MapPin, Search, X } from 'lucide-react';
+import { useTheme, type ChartPalette } from '../lib/theme';
 import type { AssetCategory, InfrastructureAsset, VillageSnapshot } from '../lib/types';
 
 interface GeoMapViewProps {
@@ -8,59 +9,81 @@ interface GeoMapViewProps {
   onInspectIn3D: (assetId: number) => void;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  water: '#526B7A',
-  education: '#687B65',
-  healthcare: '#A34F42',
-  energy: '#C18B43',
-  roads: '#77736D',
-  housing: '#8F897E',
-  agriculture: '#607E60',
-  civic: '#282725',
-  waste: '#687B65',
-};
+function getCategoryColor(category: string, p: ChartPalette): string {
+  switch (category) {
+    case 'water':
+      return p.blueprint;
+    case 'education':
+      return p.accent;
+    case 'healthcare':
+      return p.critical;
+    case 'energy':
+      return p.warning;
+    case 'roads':
+      return p.inkMuted;
+    case 'housing':
+      return p.earth;
+    case 'agriculture':
+      return p.ok;
+    case 'civic':
+      return p.ink;
+    case 'waste':
+      return p.accentSecondary;
+    default:
+      return p.accent;
+  }
+}
 
-const CONDITION_HEX: Record<string, string> = {
-  Optimal: '#607E60',
-  Good: '#526B7A',
-  Moderate: '#C18B43',
-  Critical: '#B64F45',
-};
+function getConditionColor(condition: string, p: ChartPalette): string {
+  switch (condition) {
+    case 'Optimal':
+      return p.ok;
+    case 'Good':
+      return p.blueprint;
+    case 'Moderate':
+      return p.warning;
+    case 'Critical':
+      return p.critical;
+    default:
+      return p.accent;
+  }
+}
 
 function buildSafePopupElement(
   asset: InfrastructureAsset,
+  palette: ChartPalette,
   onInspect: (id: number) => void,
 ): HTMLDivElement {
   const wrapper = document.createElement('div');
   wrapper.style.minWidth = '226px';
-  wrapper.style.fontFamily = 'DM Sans, sans-serif';
+  wrapper.style.fontFamily = 'Inter, sans-serif';
 
   const kicker = document.createElement('div');
   kicker.textContent = `${asset.code} / ${asset.category.toUpperCase()}`;
   kicker.style.fontFamily = 'IBM Plex Mono, monospace';
   kicker.style.fontSize = '10.5px';
-  kicker.style.color = '#A34F42';
+  kicker.style.color = palette.accent;
   kicker.style.fontWeight = '600';
 
   const title = document.createElement('div');
   title.textContent = asset.name;
-  title.style.fontFamily = 'Playfair Display, Georgia, serif';
-  title.style.fontSize = '15px';
+  title.style.fontFamily = 'Manrope, sans-serif';
+  title.style.fontSize = '14px';
   title.style.fontWeight = '600';
-  title.style.color = '#282725';
+  title.style.color = palette.ink;
   title.style.marginTop = '3px';
 
   const meta = document.createElement('div');
   meta.textContent = `Condition: ${asset.condition} (${asset.conditionScore}/100) · ${asset.priority}`;
   meta.style.fontSize = '12px';
-  meta.style.color = CONDITION_HEX[asset.condition] ?? '#687B65';
+  meta.style.color = getConditionColor(asset.condition, palette);
   meta.style.fontWeight = '500';
   meta.style.marginTop = '6px';
 
   const cap = document.createElement('div');
   cap.textContent = `${asset.capacityLabel} · ${asset.status}`;
   cap.style.fontSize = '12px';
-  cap.style.color = '#53504B';
+  cap.style.color = palette.inkSecondary;
   cap.style.marginTop = '3px';
 
   const util = document.createElement('div');
@@ -71,17 +94,17 @@ function buildSafePopupElement(
     asset.waterStatus === 'Shortage' ||
     asset.waterStatus === 'Disconnected' ||
     asset.electricityStatus === 'Outage'
-      ? '#B64F45'
+      ? palette.critical
       : asset.waterStatus === 'Low Pressure' || asset.electricityStatus === 'Voltage Drop'
-        ? '#C18B43'
-        : '#607E60';
+        ? palette.warning
+        : palette.ok;
   util.style.marginTop = '4px';
 
   const coords = document.createElement('div');
   coords.textContent = `${asset.latitude.toFixed(4)}°N, ${asset.longitude.toFixed(4)}°E`;
   coords.style.fontFamily = 'IBM Plex Mono, monospace';
   coords.style.fontSize = '10.5px';
-  coords.style.color = '#77736D';
+  coords.style.color = palette.inkMuted;
   coords.style.marginTop = '6px';
 
   const btn = document.createElement('button');
@@ -91,9 +114,9 @@ function buildSafePopupElement(
   btn.style.padding = '6px 11px';
   btn.style.borderRadius = '2px';
   btn.style.border = 'none';
-  btn.style.background = '#A34F42';
-  btn.style.color = '#FAF9F5';
-  btn.style.fontFamily = 'DM Sans, sans-serif';
+  btn.style.background = palette.accent;
+  btn.style.color = palette.accentInk;
+  btn.style.fontFamily = 'Inter, sans-serif';
   btn.style.fontWeight = '500';
   btn.style.fontSize = '12px';
   btn.style.cursor = 'pointer';
@@ -104,6 +127,7 @@ function buildSafePopupElement(
 }
 
 export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
+  const { chartPalette } = useTheme();
   const { village, infrastructure, waterResources, households } = snapshot;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -111,12 +135,20 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
   const markerMapRef = useRef<Map<number, L.CircleMarker>>(new Map());
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | AssetCategory>('all');
+  const [mapSearch, setMapSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(infrastructure[0]?.id ?? null);
 
-  const visibleAssets =
-    categoryFilter === 'all'
-      ? infrastructure
-      : infrastructure.filter((a) => a.category === categoryFilter);
+  const visibleAssets = infrastructure.filter((a) => {
+    if (categoryFilter !== 'all' && a.category !== categoryFilter) return false;
+    const q = mapSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      a.name.toLowerCase().includes(q) ||
+      a.code.toLowerCase().includes(q) ||
+      a.category.toLowerCase().includes(q) ||
+      a.condition.toLowerCase().includes(q)
+    );
+  });
 
   const selectedAsset =
     infrastructure.find((a) => a.id === selectedId) ?? visibleAssets[0] ?? null;
@@ -136,50 +168,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
-    // Village master-plan perimeter boundary
-    L.polygon(
-      [
-        [village.latitude + 0.0033, village.longitude - 0.0039],
-        [village.latitude + 0.0035, village.longitude + 0.0043],
-        [village.latitude - 0.0032, village.longitude + 0.0042],
-        [village.latitude - 0.0031, village.longitude - 0.004],
-      ],
-      {
-        color: '#282725',
-        weight: 1.75,
-        dashArray: '7 5',
-        fillColor: '#687B65',
-        fillOpacity: 0.08,
-      },
-    ).addTo(map);
-
-    // Primary village road axes
-    L.polyline(
-      [
-        [village.latitude - 0.0029, village.longitude - 0.0002],
-        [village.latitude, village.longitude - 0.0001],
-        [village.latitude + 0.0029, village.longitude + 0.0002],
-      ],
-      {
-        color: '#282725',
-        weight: 3,
-        opacity: 0.65,
-      },
-    ).addTo(map);
-
-    L.polyline(
-      [
-        [village.latitude + 0.0002, village.longitude - 0.0036],
-        [village.latitude, village.longitude],
-        [village.latitude + 0.0004, village.longitude + 0.0038],
-      ],
-      {
-        color: '#687B65',
-        weight: 2.5,
-        opacity: 0.72,
-      },
-    ).addTo(map);
-
+    // Village master-plan perimeter boundary & corridors are rendered inside layerGroupRef so they re-tint on theme switch
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -197,6 +186,50 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     group.clearLayers();
     markerMapRef.current.clear();
 
+    // Theme-aware cadastral boundary
+    L.polygon(
+      [
+        [village.latitude + 0.0033, village.longitude - 0.0039],
+        [village.latitude + 0.0035, village.longitude + 0.0043],
+        [village.latitude - 0.0032, village.longitude + 0.0042],
+        [village.latitude - 0.0031, village.longitude - 0.004],
+      ],
+      {
+        color: chartPalette.ink,
+        weight: 1.5,
+        dashArray: '7 5',
+        fillColor: chartPalette.accent,
+        fillOpacity: 0.07,
+      },
+    ).addTo(group);
+
+    // Primary village road axes
+    L.polyline(
+      [
+        [village.latitude - 0.0029, village.longitude - 0.0002],
+        [village.latitude, village.longitude - 0.0001],
+        [village.latitude + 0.0029, village.longitude + 0.0002],
+      ],
+      {
+        color: chartPalette.ink,
+        weight: 2.5,
+        opacity: 0.55,
+      },
+    ).addTo(group);
+
+    L.polyline(
+      [
+        [village.latitude + 0.0002, village.longitude - 0.0036],
+        [village.latitude, village.longitude],
+        [village.latitude + 0.0004, village.longitude + 0.0038],
+      ],
+      {
+        color: chartPalette.accent,
+        weight: 2.2,
+        opacity: 0.65,
+      },
+    ).addTo(group);
+
     for (const asset of visibleAssets) {
       const isUtilityCritical =
         asset.condition === 'Critical' ||
@@ -209,19 +242,19 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
           asset.waterStatus === 'Low Pressure' ||
           asset.electricityStatus === 'Voltage Drop');
       const ringColor = isUtilityCritical
-        ? '#B64F45'
+        ? chartPalette.critical
         : isUtilityWarning
-          ? '#C18B43'
-          : '#FAF9F5';
+          ? chartPalette.warning
+          : chartPalette.surface;
       const marker = L.circleMarker([asset.latitude, asset.longitude], {
         radius: isUtilityCritical ? 9 : 7,
         color: ringColor,
         weight: isUtilityCritical ? 2.8 : 2,
-        fillColor: CATEGORY_COLORS[asset.category] ?? '#687B65',
+        fillColor: getCategoryColor(asset.category, chartPalette),
         fillOpacity: 0.94,
       });
 
-      marker.bindPopup(() => buildSafePopupElement(asset, onInspectIn3D));
+      marker.bindPopup(() => buildSafePopupElement(asset, chartPalette, onInspectIn3D));
       marker.on('click', () => setSelectedId(asset.id));
       marker.addTo(group);
       markerMapRef.current.set(asset.id, marker);
@@ -231,22 +264,22 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       for (const wr of waterResources) {
         const wMarker = L.circleMarker([wr.latitude + 0.00025, wr.longitude - 0.00025], {
           radius: 5.5,
-          color: '#FAF9F5',
+          color: chartPalette.surface,
           weight: 2,
-          fillColor: '#526B7A',
+          fillColor: chartPalette.blueprint,
           fillOpacity: 0.92,
         });
         const div = document.createElement('div');
-        div.style.fontFamily = 'DM Sans, sans-serif';
+        div.style.fontFamily = 'Inter, sans-serif';
         const h = document.createElement('div');
         h.textContent = wr.name;
-        h.style.fontFamily = 'Playfair Display, Georgia, serif';
+        h.style.fontFamily = 'Manrope, sans-serif';
         h.style.fontWeight = '600';
-        h.style.color = '#282725';
+        h.style.color = chartPalette.ink;
         const p = document.createElement('div');
         p.textContent = `${wr.sourceType} · Daily Yield: ${wr.dailyYieldLiters.toLocaleString('en-IN')} L · ${wr.qualityStatus}`;
         p.style.fontSize = '12px';
-        p.style.color = '#53504B';
+        p.style.color = chartPalette.inkSecondary;
         p.style.marginTop = '4px';
         div.append(h, p);
         wMarker.bindPopup(div);
@@ -265,32 +298,41 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         const [dLat, dLng] = offsets[idx % offsets.length];
         const hMarker = L.circleMarker([village.latitude + dLat, village.longitude + dLng], {
           radius: 6.5,
-          color: '#282725',
+          color: chartPalette.ink,
           weight: 1.5,
-          fillColor: '#FAF9F5',
+          fillColor: chartPalette.surface,
           fillOpacity: 0.92,
         });
         const div = document.createElement('div');
-        div.style.fontFamily = 'DM Sans, sans-serif';
+        div.style.fontFamily = 'Inter, sans-serif';
         const h = document.createElement('div');
         h.textContent = `${ward.wardName} (Residential Ward)`;
-        h.style.fontFamily = 'Playfair Display, Georgia, serif';
+        h.style.fontFamily = 'Manrope, sans-serif';
         h.style.fontWeight = '600';
-        h.style.color = '#282725';
+        h.style.color = chartPalette.ink;
         const estPop = Math.round(ward.householdCount * ward.avgMembers);
         const pipedPct = Math.round((ward.pipedWaterConnected / Math.max(1, ward.householdCount)) * 100);
         const solarPct = Math.round((ward.solarRooftopCount / Math.max(1, ward.householdCount)) * 100);
         const p = document.createElement('div');
         p.textContent = `${ward.householdCount} households · ~${estPop} residents · ${pipedPct}% piped · ${solarPct}% solar`;
         p.style.fontSize = '12px';
-        p.style.color = '#53504B';
+        p.style.color = chartPalette.inkSecondary;
         p.style.marginTop = '4px';
         div.append(h, p);
         hMarker.bindPopup(div);
         hMarker.addTo(group);
       });
     }
-  }, [visibleAssets, waterResources, households, village.latitude, village.longitude, categoryFilter, onInspectIn3D]);
+  }, [
+    visibleAssets,
+    waterResources,
+    households,
+    village.latitude,
+    village.longitude,
+    categoryFilter,
+    chartPalette,
+    onInspectIn3D,
+  ]);
 
   const handleFocusAsset = (asset: InfrastructureAsset) => {
     setSelectedId(asset.id);
@@ -422,6 +464,28 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
               </h2>
             </div>
             <span className="font-mono text-[10px] uppercase text-ink-muted">Select</span>
+          </div>
+
+          <div className="relative mt-3 mb-2">
+            <Search className="h-3.5 w-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={mapSearch}
+              onChange={(e) => setMapSearch(e.target.value)}
+              placeholder="Filter by ID, name, or zone..."
+              aria-label="Filter mapped facilities"
+              className="w-full rounded-[2px] bg-stone/45 border border-hairline pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+            {mapSearch && (
+              <button
+                type="button"
+                onClick={() => setMapSearch('')}
+                aria-label="Clear map filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <ul className="flex-1 overflow-y-auto divide-y divide-hairline mt-1 pr-1">

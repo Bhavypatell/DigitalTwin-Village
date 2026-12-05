@@ -10,6 +10,7 @@ export type NavSection =
   | 'budget'
   | 'simulator'
   | 'assistant'
+  | 'alerts'
   | 'reports'
   | 'settings';
 

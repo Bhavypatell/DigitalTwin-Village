@@ -1464,12 +1464,17 @@ async function startServer() {
       }
 
       const now = new Date().toISOString();
+      const currentVillageRow = db
+        .prepare('SELECT id FROM villages ORDER BY id ASC LIMIT 1')
+        .get() as { id: number } | undefined;
+      const targetVillageId = currentVillageRow?.id ?? snapshot.village.id;
+
       const insertRes = db
         .prepare(`
           INSERT INTO ai_recommendations (village_id, prompt, response, engine, model_name, created_at)
           VALUES (?, ?, ?, ?, ?, ?)
         `)
-        .run(snapshot.village.id, prompt, responseText, engine, modelName, now);
+        .run(targetVillageId, prompt, responseText, engine, modelName, now);
 
       const freshSnapshot = getVillageSnapshot(geminiReady);
       res.json({

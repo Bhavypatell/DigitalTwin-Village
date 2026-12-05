@@ -104,12 +104,11 @@ export function ScenarioSimulatorView({
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
             Scenario Laboratory · Comparative Stress Testing
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            Simulations
+          <h1 className="font-serif text-3xl sm:text-[34px] font-normal tracking-tight text-ink">
+            Future Village
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Model population growth, water supply expansion, solar capacity, and development
-            budgets against your current village baseline.
+            Explore development scenarios and understand their impact before implementation.
           </p>
         </div>
 

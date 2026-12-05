@@ -3,11 +3,15 @@ import {
   CheckCircle2,
   Database,
   Download,
+  Monitor,
+  Moon,
   RotateCcw,
   Save,
   ShieldCheck,
   Sliders,
+  Sun,
 } from 'lucide-react';
+import { useTheme, type ThemePreference } from '../lib/theme';
 import type { VillageProfile, VillageSnapshot } from '../lib/types';
 
 interface SettingsViewProps {
@@ -36,6 +40,7 @@ export function SettingsView({
   onResetDemoData,
 }: SettingsViewProps) {
   const { village, runtime } = snapshot;
+  const { preference, theme, setTheme } = useTheme();
 
   const [name, setName] = useState(village.name);
   const [district, setDistrict] = useState(village.district);
@@ -109,12 +114,12 @@ export function SettingsView({
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
             System Parameters · SQLite Source of Truth
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+          <h1 className="font-serif text-3xl sm:text-[34px] font-normal tracking-tight text-ink">
             Settings
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Manage village profile details, allocated budgets, utility capacities, JSON snapshot
-            exports, and demonstration dataset resets.
+            Configure interface appearance, village profile parameters, utility capacities, JSON
+            snapshot exports, and demonstration dataset resets.
           </p>
         </div>
 
@@ -297,6 +302,49 @@ export function SettingsView({
         </form>
 
         <div className="xl:col-span-5 space-y-6">
+          <div className="rounded-[2px] bg-surface border border-hairline p-6 space-y-4">
+            <div className="border-b border-hairline pb-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Visual Environment
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Appearance
+              </h2>
+            </div>
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              Switch between architectural daylight and dark control-room modes. Active resolved
+              mode: <span className="font-mono font-semibold text-ink uppercase">{theme}</span>.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'light', label: 'Light', icon: Sun },
+                  { id: 'dark', label: 'Dark', icon: Moon },
+                  { id: 'system', label: 'System', icon: Monitor },
+                ] as { id: ThemePreference; label: string; icon: typeof Sun }[]
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = preference === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`settings-theme-${opt.id}`}
+                    onClick={() => setTheme(opt.id)}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-[2px] border py-3 px-2 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-accent text-accent-ink border-accent'
+                        : 'bg-stone/40 text-ink-secondary border-hairline hover:bg-stone hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="rounded-[2px] bg-surface border border-hairline p-6 space-y-4">
             <div className="border-b border-hairline pb-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">

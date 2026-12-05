@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Download, FileText, Terminal } from 'lucide-react';
+import { CheckCircle2, Download, FileSpreadsheet, FileText, Terminal } from 'lucide-react';
 import { generateVillagePdfReport } from '../lib/pdfReport';
 import {
   calculateBudgetSummary,
@@ -41,32 +41,89 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
     }
   };
 
+  const handleDownloadCsv = () => {
+    const headers = [
+      'Asset ID',
+      'Name',
+      'Category',
+      'Ward',
+      'Condition',
+      'Score',
+      'Status',
+      'Water Status',
+      'Electricity Status',
+      'Capacity',
+      'Latitude',
+      'Longitude',
+    ];
+    const escapeCell = (val: string | number) => `"${String(val).replaceAll('"', '""')}"`;
+    const rows = infrastructure.map((item) =>
+      [
+        item.code,
+        item.name,
+        item.category,
+        item.wardName,
+        item.condition,
+        item.conditionScore,
+        item.status,
+        item.waterStatus,
+        item.electricityStatus,
+        item.capacityLabel,
+        item.latitude.toFixed(5),
+        item.longitude.toFixed(5),
+      ]
+        .map(escapeCell)
+        .join(','),
+    );
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const filename = `digitaltwin_village_assets_${new Date().toISOString().slice(0, 10)}.csv`;
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    setDownloadedFile(filename);
+  };
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
-            Official Documentation · A4 Multi-Page Export
+            Official Documentation · A4 Multi-Page &amp; Tabular Export
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            Reports &amp; PDF Export
+          <h1 className="font-serif text-3xl sm:text-[34px] font-normal tracking-tight text-ink">
+            Reports &amp; Exports
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
-            Compile a formatted village dossier covering executive metrics, population projections,
-            water and electricity systems, waste diversion, active alerts, asset audits, and budget
-            schedules.
+            Compile a formatted village dossier or export the synchronized SQLite infrastructure
+            register for external planning audits.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownloadPdf}
-          disabled={generating}
-          className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-5 py-2.5 text-xs font-medium disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Download className="h-3.5 w-3.5" />
-          {generating ? 'Generating PDF...' : 'Generate & Download PDF Report'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadCsv}
+            data-testid="btn-export-csv"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-surface border border-hairline hover:bg-stone hover:border-hairline-strong px-4 py-2.5 text-xs font-medium text-ink transition-colors whitespace-nowrap"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-blueprint" />
+            Export CSV Register
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={generating}
+            data-testid="btn-export-pdf"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-5 py-2.5 text-xs font-medium disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {generating ? 'Generating PDF...' : 'Generate & Download PDF Report'}
+          </button>
+        </div>
       </section>
 
       {downloadedFile && (
@@ -76,7 +133,7 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>
-            PDF dossier generated and downloaded:{' '}
+            Export generated and downloaded:{' '}
             <strong className="font-mono">{downloadedFile}</strong>
           </span>
         </div>

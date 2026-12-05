@@ -489,7 +489,7 @@ export function Village3DView({
         data-selected-asset={selectedAsset?.code ?? 'none'}
         data-water-level-pct={waterLevelPct}
         data-water-simulated={waterShortageSimulated ? 'true' : 'false'}
-        className="relative h-[660px] w-full overflow-hidden rounded-[2px] border border-hairline-strong bg-[#E7F1F7]"
+        className="relative h-[660px] w-full overflow-hidden rounded-[2px] border border-hairline-strong bg-[#E7F1F7] dark:bg-[#171B18]"
       >
         {/* Dedicated Isolated R3F Canvas Layer */}
         <div className="h-full w-full">
