@@ -1,102 +1,93 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
-@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* TERRAFORM 2070 — Light Mode (Architectural Limestone Survey) */
-  --tf-canvas: #E9E5D8;
-  --tf-surface: #F5F3EA;
-  --tf-surface-alt: #DFDACB;
-  --tf-surface-hover: #ECE8DC;
-  --tf-ink: #17251E;
-  --tf-ink-secondary: #292E29;
-  --tf-ink-muted: #525C44;
-  --tf-olive: #687354;
-  --tf-border: #C4BEAE;
-  --tf-border-strong: #292E29;
-  --tf-signal: #C2602C;
-  --tf-signal-fill: #D87943;
-  --tf-blueprint: #46657A;
-  --tf-blueprint-fill: #647F91;
-  --tf-critical: #A63A2B;
-  --tf-ok: #3B6247;
-  --tf-forest: #17251E;
-  --tf-limestone: #E9E5D8;
-  --tf-warmwhite: #F5F3EA;
-  --tf-graphite: #292E29;
-}
-
-.dark {
-  /* TERRAFORM 2070 — Dark Mode (Deep Forest Control Room) */
-  --tf-canvas: #17251E;
-  --tf-surface: #1F2F27;
-  --tf-surface-alt: #273930;
-  --tf-surface-hover: #2E4237;
-  --tf-ink: #F5F3EA;
-  --tf-ink-secondary: #E9E5D8;
-  --tf-ink-muted: #A9B29B;
-  --tf-olive: #879471;
-  --tf-border: #364A3E;
-  --tf-border-strong: #687354;
-  --tf-signal: #E28852;
-  --tf-signal-fill: #D87943;
-  --tf-blueprint: #8BA8B9;
-  --tf-blueprint-fill: #647F91;
-  --tf-critical: #E06D58;
-  --tf-ok: #7FA987;
-  --tf-forest: #17251E;
-  --tf-limestone: #E9E5D8;
-  --tf-warmwhite: #F5F3EA;
-  --tf-graphite: #292E29;
+  /* Editorial Architecture — Warm Off-White, Stone, Ivory & Burgundy Palette */
+  --ea-canvas: #F0EDE5;
+  --ea-stone: #E7E2D8;
+  --ea-surface: #FAF9F5;
+  --ea-surface-hover: #EBE6DC;
+  --ea-ink: #282725;
+  --ea-ink-secondary: #53504B;
+  --ea-ink-muted: #77736D;
+  --ea-burgundy: #A34F42;
+  --ea-burgundy-hover: #8B3F33;
+  --ea-green: #687B65;
+  --ea-green-hover: #566853;
+  --ea-blueprint: #526B7A;
+  --ea-border: #D8D2C8;
+  --ea-border-strong: #BDB5A8;
+  --ea-success: #607E60;
+  --ea-warning: #C18B43;
+  --ea-critical: #B64F45;
+  --ea-white: #FAF9F5;
 }
 
 @theme {
-  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: var(--tf-canvas);
-  --color-surface: var(--tf-surface);
-  --color-surface-alt: var(--tf-surface-alt);
-  --color-surface-hover: var(--tf-surface-hover);
-  --color-ink: var(--tf-ink);
-  --color-ink-secondary: var(--tf-ink-secondary);
-  --color-ink-muted: var(--tf-ink-muted);
-  --color-olive: var(--tf-olive);
-  --color-hairline: var(--tf-border);
-  --color-hairline-strong: var(--tf-border-strong);
-  --color-signal: var(--tf-signal);
-  --color-signal-fill: var(--tf-signal-fill);
-  --color-blueprint: var(--tf-blueprint);
-  --color-blueprint-fill: var(--tf-blueprint-fill);
-  --color-critical: var(--tf-critical);
-  --color-ok: var(--tf-ok);
-  --color-forest: var(--tf-forest);
-  --color-limestone: var(--tf-limestone);
-  --color-warmwhite: var(--tf-warmwhite);
-  --color-graphite: var(--tf-graphite);
+  /* Editorial Architecture primary tokens */
+  --color-canvas: var(--ea-canvas);
+  --color-stone: var(--ea-stone);
+  --color-surface: var(--ea-surface);
+  --color-surface-alt: var(--ea-stone);
+  --color-surface-hover: var(--ea-surface-hover);
+  --color-ink: var(--ea-ink);
+  --color-ink-secondary: var(--ea-ink-secondary);
+  --color-ink-muted: var(--ea-ink-muted);
+  --color-burgundy: var(--ea-burgundy);
+  --color-burgundy-hover: var(--ea-burgundy-hover);
+  --color-arch-green: var(--ea-green);
+  --color-blueprint: var(--ea-blueprint);
+  --color-hairline: var(--ea-border);
+  --color-hairline-strong: var(--ea-border-strong);
+  --color-success: var(--ea-success);
+  --color-warning: var(--ea-warning);
+  --color-critical: var(--ea-critical);
+
+  /* Mapped semantic utilities across modules */
+  --color-primary: var(--ea-burgundy);
+  --color-primary-hover: var(--ea-burgundy-hover);
+  --color-sage: var(--ea-green);
+  --color-terracotta: var(--ea-burgundy);
+  --color-water: var(--ea-blueprint);
+  --color-forest: var(--ea-green);
+  --color-olive: var(--ea-green);
+  --color-signal: var(--ea-burgundy);
+  --color-signal-fill: var(--ea-burgundy);
+  --color-blueprint-fill: var(--ea-blueprint);
+  --color-ok: var(--ea-success);
+  --color-limestone: var(--ea-canvas);
+  --color-warmwhite: var(--ea-white);
+  --color-graphite: var(--ea-ink);
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: var(--tf-canvas);
-    color: var(--tf-ink);
-    letter-spacing: 0.005em;
+    background-color: var(--ea-canvas);
+    color: var(--ea-ink);
+    -webkit-font-smoothing: antialiased;
   }
 
   h1,
   h2,
-  h3,
-  h4 {
+  h3 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
+  }
+
+  h4 {
+    font-family: var(--font-sans);
+    text-wrap: balance;
   }
 
   input[type="range"] {
-    accent-color: var(--tf-signal-fill);
+    accent-color: var(--ea-burgundy);
   }
 }
 
@@ -104,92 +95,78 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural survey grid backdrop for engineering workspaces */
-.tf-grid-bg {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--tf-border) 38%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--tf-border) 38%, transparent) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-/* Subtle architectural scrollbars matching active Light/Dark tokens */
+/* Architectural hairline scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--tf-canvas);
+  background: var(--ea-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--tf-border);
-  border-radius: 1px;
+  background: #CCC5B9;
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--tf-olive);
+  background: var(--ea-ink-muted);
 }
 
-/* Topographic GIS harmonization for Leaflet in Light & Dark environments */
+/* Urban-planning editorial styling for Leaflet GIS */
 .leaflet-container {
-  background: var(--tf-surface-alt);
+  background: #E7E2D8;
   font-family: var(--font-sans);
 }
 
-/* Light mode: warm muted limestone topographic survey cartography */
 .leaflet-tile-pane {
-  filter: sepia(0.32) saturate(0.42) contrast(0.95) brightness(1.01);
-}
-
-/* Dark mode: deep muted forest-slate cartography */
-.dark .leaflet-tile-pane {
-  filter: invert(0.94) grayscale(0.85) sepia(0.22) hue-rotate(88deg) contrast(0.92) brightness(0.76);
+  filter: saturate(0.38) sepia(0.16) contrast(0.97) brightness(1.01);
 }
 
 .leaflet-popup-content-wrapper {
-  background: var(--tf-surface);
-  color: var(--tf-ink);
-  border: 1px solid var(--tf-border-strong);
+  background: #FAF9F5;
+  color: #282725;
+  border: 1px solid #D8D2C8;
   border-radius: 2px;
-  box-shadow: 0 10px 24px rgba(23, 37, 30, 0.22);
+  box-shadow: 0 4px 12px rgba(40, 39, 37, 0.08);
 }
 
 .leaflet-popup-tip {
-  background: var(--tf-surface);
-  border: 1px solid var(--tf-border-strong);
+  background: #FAF9F5;
+  border: 1px solid #D8D2C8;
 }
 
 .leaflet-control-attribution {
-  background: color-mix(in srgb, var(--tf-surface) 92%, transparent) !important;
-  color: var(--tf-ink-muted) !important;
+  background: rgba(250, 249, 245, 0.92) !important;
+  color: #77736D !important;
   font-family: var(--font-mono) !important;
   font-size: 10px !important;
-  border-top: 1px solid var(--tf-border) !important;
-  border-left: 1px solid var(--tf-border) !important;
+  border-top: 1px solid #D8D2C8 !important;
+  border-left: 1px solid #D8D2C8 !important;
 }
 
 .leaflet-control-attribution a {
-  color: var(--tf-blueprint) !important;
+  color: #526B7A !important;
 }
 
 .leaflet-bar {
-  border: 1px solid var(--tf-border-strong) !important;
+  border: 1px solid #D8D2C8 !important;
   border-radius: 2px !important;
   box-shadow: none !important;
+  overflow: hidden;
 }
 
 .leaflet-bar a {
-  background-color: var(--tf-surface) !important;
-  color: var(--tf-ink) !important;
-  border-bottom: 1px solid var(--tf-border) !important;
+  background-color: #FAF9F5 !important;
+  color: #282725 !important;
+  border-bottom: 1px solid #D8D2C8 !important;
   border-radius: 0 !important;
-  font-family: var(--font-mono) !important;
 }
 
 .leaflet-bar a:hover {
-  background-color: var(--tf-surface-alt) !important;
-  color: var(--tf-signal) !important;
+  background-color: #E7E2D8 !important;
+  color: #A34F42 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -45,16 +45,16 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
     <div className="space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-olive">
-            MODULE 12 // INSTANT CLIENT PDF EXPORT + PORTABLE PYTHON REPORTLAB BACKEND
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Official Documentation · A4 Multi-Page Export
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            Executive Reports &amp; PDF Export
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            Reports &amp; PDF Export
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
-            Compile a competition-ready PDF dossier covering executive KPIs, population forecasts,
-            water storage &amp; balance, electricity &amp; solar grid, waste diversion, smart alerts,
-            asset audits, and budget schedules.
+          <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+            Compile a formatted village dossier covering executive metrics, population projections,
+            water and electricity systems, waste diversion, active alerts, asset audits, and budget
+            schedules.
           </p>
         </div>
 
@@ -62,9 +62,9 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
           type="button"
           onClick={handleDownloadPdf}
           disabled={generating}
-          className="inline-flex items-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-5 py-2.5 text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
+          className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-5 py-2.5 text-xs font-medium disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
         >
-          <Download className="h-4 w-4" />
+          <Download className="h-3.5 w-3.5" />
           {generating ? 'Generating PDF...' : 'Generate & Download PDF Report'}
         </button>
       </section>
@@ -72,107 +72,106 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
       {downloadedFile && (
         <div
           data-testid="pdf-download-confirmation"
-          className="rounded-[2px] bg-surface-alt border border-ok px-4 py-3 text-xs text-ok flex items-center gap-2"
+          className="rounded-[2px] bg-arch-green/10 border border-arch-green/35 px-4 py-3 text-xs text-arch-green flex items-center gap-2 font-medium"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>
-            PDF report generated and downloaded:{' '}
+            PDF dossier generated and downloaded:{' '}
             <strong className="font-mono">{downloadedFile}</strong>
           </span>
         </div>
       )}
 
-      {/* Structured Report Preview */}
+      {/* Structured Editorial Dossier Preview */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-7 rounded-[2px] bg-surface border border-hairline p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-hairline pb-4">
+          <div className="flex items-end justify-between border-b border-hairline pb-4">
             <div>
-              <h2 className="font-display text-lg font-semibold text-ink flex items-center gap-2">
-                <FileText className="h-4 w-4 text-signal" />
-                Live Report Dossier Preview
-              </h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                All 8 sections are dynamically populated from the SQLite database &amp; active simulators
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Table of Contents
               </p>
+              <h2 className="font-display text-lg font-semibold text-ink flex items-center gap-2">
+                <FileText className="h-4 w-4 text-burgundy" />
+                Report Contents Preview
+              </h2>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              A4 MULTI-PAGE PDF
-            </span>
+            <span className="font-mono text-[11px] uppercase text-ink-muted">A4 Portrait</span>
           </div>
 
-          <div className="border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 gap-px rounded-[2px] overflow-hidden text-xs">
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-hairline border border-hairline text-xs">
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
                 01. Village Overview
               </p>
-              <p className="text-ink font-medium">
-                {village.name} · Score{' '}
-                <span className="font-mono tabular-nums">{kpis.developmentScore}/100</span>
+              <p className="text-sm font-medium text-ink tabular-nums">
+                {village.name} · Score {kpis.developmentScore}/100
               </p>
-              <p className="text-ink-muted">
-                {village.totalPopulation.toLocaleString('en-IN')} residents ·{' '}
-                {village.totalHouseholds.toLocaleString('en-IN')} households
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                {village.totalPopulation.toLocaleString('en-IN')} pop ·{' '}
+                {village.totalHouseholds.toLocaleString('en-IN')} HH
               </p>
             </div>
 
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
                 02. Population Projections
               </p>
-              <p className="text-ink font-mono tabular-nums">
+              <p className="text-sm font-medium text-ink tabular-nums">
                 5y: {pop.year5Population.toLocaleString('en-IN')} · 10y:{' '}
                 {pop.year10Population.toLocaleString('en-IN')} · 20y:{' '}
                 {pop.year20Population.toLocaleString('en-IN')}
               </p>
-              <p className="text-ink-muted">Compound rate: {pop.annualGrowthRatePct}% / yr</p>
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                Annual growth rate: {pop.annualGrowthRatePct}%
+              </p>
             </div>
 
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
                 03. Water, Electricity &amp; Waste
               </p>
-              <p className="text-ink font-mono tabular-nums">
-                Water {water.waterAvailabilityPct}% · Elec {kpis.electricityAvailabilityPct}% ·
+              <p className="text-sm font-medium text-ink tabular-nums">
+                Water {water.waterAvailabilityPct}% · Power {kpis.electricityAvailabilityPct}% ·
                 Waste {kpis.wasteDiversionPct}%
               </p>
-              <p className="text-ink-muted">
-                ESR Storage {kpis.waterStoragePct}% · Solar Share {kpis.energySupplyRatioPct}%
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                ESR {kpis.waterStoragePct}% · Solar {kpis.energySupplyRatioPct}%
               </p>
             </div>
 
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
-                04. Infrastructure &amp; Smart Alerts
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
+                04. Infrastructure &amp; Alerts
               </p>
-              <p className="text-ink font-mono tabular-nums">
+              <p className="text-sm font-medium text-ink tabular-nums">
                 {infrastructure.length} assets ({kpis.infrastructureHealthScore}% health)
               </p>
-              <p className="text-ink-muted">
-                {kpis.openAlertsCount} open alerts out of {alerts.length} tracked rules
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                {kpis.openAlertsCount} open / {alerts.length} monitored alerts
               </p>
             </div>
 
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
                 05–06. Budget Estimates
               </p>
-              <p className="text-ink font-mono tabular-nums">
-                Est. Total {formatInr(budget.totalBudgetInr)} ({budgetItems.length} items)
+              <p className="text-sm font-medium text-ink tabular-nums">
+                Total {formatInr(budget.totalBudgetInr)} ({budgetItems.length} items)
               </p>
-              <p className="text-ink-muted">
-                Est. ₹{budget.costPerBeneficiaryInr.toLocaleString('en-IN')} per resident
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                ₹{budget.costPerBeneficiaryInr.toLocaleString('en-IN')} per resident
               </p>
             </div>
 
-            <div className="bg-surface-alt p-4 space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-signal">
-                07–08. Scenarios &amp; AI Advisory
+            <div className="bg-surface p-4 space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-burgundy font-semibold">
+                07–08. Scenarios &amp; Advisory
               </p>
-              <p className="text-ink font-mono tabular-nums">
-                {scenarios.length} saved scenarios compared side-by-side
+              <p className="text-sm font-medium text-ink tabular-nums">
+                {scenarios.length} saved scenarios compared
               </p>
-              <p className="text-ink-muted">
-                Includes latest AI / deterministic executive recommendations
+              <p className="text-xs text-ink-muted">
+                Includes latest AI and rule-based village recommendations
               </p>
             </div>
           </div>
@@ -180,24 +179,24 @@ export function ReportsView({ snapshot, activeWaterSim }: ReportsViewProps) {
 
         {/* Portable Windows Python FastAPI + ReportLab Guide */}
         <div className="xl:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
+          <div className="border-b border-hairline pb-3.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Portable Deployment
+            </p>
             <h2 className="font-display text-lg font-semibold text-ink flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-olive" />
+              <Terminal className="h-4 w-4 text-blueprint" />
               Local Windows 11 Setup
             </h2>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              RUNTIME GUIDE
-            </span>
           </div>
-          <p className="text-xs text-ink-secondary leading-relaxed">
-            Runs out-of-the-box on Windows 11 with Node.js + Express + SQLite WAL persistence, plus
-            an optional matching{' '}
-            <strong className="text-ink">
-              FastAPI + SQLAlchemy + Pydantic + SQLite + ReportLab
+          <p className="text-sm text-ink-secondary leading-relaxed">
+            Runs locally on Windows 11 with Node.js, Express, and SQLite persistence, alongside an
+            optional matching{' '}
+            <strong className="font-semibold text-ink">
+              FastAPI + SQLAlchemy + ReportLab
             </strong>{' '}
-            backend in <code className="font-mono text-signal">/backend_python/</code>.
+            backend in <code className="font-mono text-xs text-burgundy">/backend_python/</code>.
           </p>
-          <div className="rounded-[2px] bg-surface-alt border border-hairline p-4 font-mono text-[11px] text-ink space-y-1.5 overflow-x-auto">
+          <div className="rounded-[2px] bg-stone/60 border border-hairline p-4 font-mono text-xs text-ink space-y-1.5 overflow-x-auto">
             <p className="text-ink-muted"># Node.js Full-Stack on Windows 11 (PowerShell)</p>
             <p>npm install</p>
             <p>npm run dev</p>

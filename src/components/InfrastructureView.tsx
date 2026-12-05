@@ -178,8 +178,8 @@ export function InfrastructureView({
 
   const conditionTextClass = (condition: ConditionLevel) => {
     if (condition === 'Critical') return 'text-critical font-semibold';
-    if (condition === 'Moderate') return 'text-signal font-semibold';
-    if (condition === 'Optimal') return 'text-ok font-semibold';
+    if (condition === 'Moderate') return 'text-warning font-semibold';
+    if (condition === 'Optimal') return 'text-arch-green font-semibold';
     return 'text-blueprint font-semibold';
   };
 
@@ -187,32 +187,32 @@ export function InfrastructureView({
     <div className="space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
-            SQLITE ASSET REGISTRY · SYNCED WITH 3D TWIN &amp; GIS MAP
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Authoritative Asset Register · {snapshot.infrastructure.length} SQLite Records
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
-            Infrastructure Registry
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+            Infrastructure
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-            Register, audit, and update persistent infrastructure assets. Edits broadcast instantly
-            to KPIs, 3D indicators, alerts, and GIS markers.
+          <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+            Manage village buildings, utilities, and public facilities. Changes synchronize live
+            across Overview, 3D Village, Geographic Map, and Alerts.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             data-testid="btn-add-house"
             onClick={openAddHouseModal}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline-strong/50 hover:border-signal-fill px-3.5 py-2 text-xs font-mono font-semibold text-ink transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:bg-stone px-3.5 py-2 text-xs font-medium text-ink transition-colors whitespace-nowrap"
           >
-            <Home className="h-3.5 w-3.5 text-olive" />
+            <Home className="h-3.5 w-3.5 text-arch-green" />
             Add House
           </button>
           <button
             type="button"
             data-testid="btn-add-infra"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Infrastructure
@@ -224,16 +224,16 @@ export function InfrastructureView({
       <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1 max-w-md">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
           />
           <input
             type="search"
             aria-label="Search infrastructure assets"
-            placeholder="Search by asset name, ID code, or inspection notes..."
+            placeholder="Search by facility name, asset ID, or notes..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-[2px] bg-surface border border-hairline pl-9 pr-3 py-2 text-xs font-mono text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
+            className="w-full rounded-[2px] bg-surface border border-hairline pl-9 pr-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-ink focus:outline-none"
           />
         </div>
 
@@ -242,7 +242,7 @@ export function InfrastructureView({
             aria-label="Filter by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'all' | AssetCategory)}
-            className="rounded-[2px] bg-surface border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+            className="rounded-[2px] bg-surface border border-hairline px-3 py-2 text-xs font-medium text-ink focus:border-ink focus:outline-none"
           >
             <option value="all">All Categories</option>
             {CATEGORIES.map((c) => (
@@ -256,7 +256,7 @@ export function InfrastructureView({
             aria-label="Filter by condition"
             value={conditionFilter}
             onChange={(e) => setConditionFilter(e.target.value as 'all' | ConditionLevel)}
-            className="rounded-[2px] bg-surface border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+            className="rounded-[2px] bg-surface border border-hairline px-3 py-2 text-xs font-medium text-ink focus:border-ink focus:outline-none"
           >
             <option value="all">All Conditions</option>
             {CONDITIONS.map((c) => (
@@ -268,12 +268,12 @@ export function InfrastructureView({
         </div>
       </section>
 
-      {/* Assets Ledger Table */}
+      {/* Assets Registry Table */}
       <section className="rounded-[2px] bg-surface border border-hairline overflow-x-auto">
         {filtered.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <p className="text-sm text-ink-secondary">
-              No infrastructure assets match the active filter criteria.
+              No infrastructure records match your current filters.
             </p>
             <button
               type="button"
@@ -282,7 +282,7 @@ export function InfrastructureView({
                 setCategoryFilter('all');
                 setConditionFilter('all');
               }}
-              className="font-mono text-xs font-semibold text-signal hover:underline"
+              className="text-xs font-medium text-burgundy hover:underline"
             >
               Clear filters
             </button>
@@ -290,12 +290,12 @@ export function InfrastructureView({
         ) : (
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-hairline bg-surface-alt font-mono text-[11px] uppercase text-ink-muted">
-                <th className="py-3 px-4 font-medium">Asset</th>
-                <th className="py-3 px-3 font-medium">Sector</th>
+              <tr className="border-b border-hairline bg-stone/60 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                <th className="py-3 px-4 font-medium">Facility</th>
+                <th className="py-3 px-3 font-medium">Category</th>
                 <th className="py-3 px-3 font-medium">Condition</th>
                 <th className="py-3 px-3 font-medium">Water</th>
-                <th className="py-3 px-3 font-medium">Power</th>
+                <th className="py-3 px-3 font-medium">Electricity</th>
                 <th className="py-3 px-3 font-medium">Status</th>
                 <th className="py-3 px-3 font-medium text-right">Score</th>
                 <th className="py-3 px-4 font-medium text-right">Actions</th>
@@ -306,46 +306,49 @@ export function InfrastructureView({
                 <tr
                   key={asset.id}
                   data-testid={`infra-row-${asset.code}`}
-                  className="hover:bg-surface-alt"
+                  className="hover:bg-stone/35 transition-colors"
                 >
                   <td className="py-3 px-4">
-                    <p className="font-semibold text-ink">{asset.name}</p>
-                    <p className="font-mono text-[11px] text-ink-muted">
-                      <span className="text-blueprint font-medium">{asset.code}</span> · {asset.capacityLabel}
+                    <p className="font-medium text-ink">{asset.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      <span className="font-mono text-[11px] text-burgundy font-medium">
+                        {asset.code}
+                      </span>{' '}
+                      · {asset.capacityLabel}
                     </p>
                   </td>
-                  <td className="py-3 px-3 font-mono text-xs text-ink-secondary capitalize">
+                  <td className="py-3 px-3 text-xs text-ink-secondary capitalize">
                     {asset.category}
                   </td>
-                  <td className={`py-3 px-3 font-mono text-xs ${conditionTextClass(asset.condition)}`}>
+                  <td className={`py-3 px-3 text-xs ${conditionTextClass(asset.condition)}`}>
                     {asset.condition}
                   </td>
                   <td
                     data-testid={`infra-water-${asset.code}`}
-                    className={`py-3 px-3 font-mono text-xs font-medium ${
+                    className={`py-3 px-3 text-xs font-medium ${
                       asset.waterStatus === 'Disconnected' || asset.waterStatus === 'Shortage'
                         ? 'text-critical'
                         : asset.waterStatus === 'Low Pressure'
-                          ? 'text-signal'
-                          : 'text-ok'
+                          ? 'text-warning'
+                          : 'text-blueprint'
                     }`}
                   >
                     {asset.waterStatus}
                   </td>
                   <td
                     data-testid={`infra-elec-${asset.code}`}
-                    className={`py-3 px-3 font-mono text-xs font-medium ${
+                    className={`py-3 px-3 text-xs font-medium ${
                       asset.electricityStatus === 'Outage'
                         ? 'text-critical'
                         : asset.electricityStatus === 'Voltage Drop'
-                          ? 'text-signal'
-                          : 'text-ok'
+                          ? 'text-warning'
+                          : 'text-arch-green'
                     }`}
                   >
                     {asset.electricityStatus}
                   </td>
-                  <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{asset.status}</td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink">
+                  <td className="py-3 px-3 text-xs text-ink-secondary">{asset.status}</td>
+                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums font-medium text-ink">
                     {asset.conditionScore}/100
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -355,8 +358,8 @@ export function InfrastructureView({
                         data-testid={`inspect-3d-${asset.code}`}
                         onClick={() => onInspectIn3D(asset.id)}
                         aria-label={`Inspect ${asset.name} in 3D`}
-                        className="rounded-[2px] border border-hairline p-1.5 text-olive hover:border-signal-fill hover:text-signal"
-                        title="Inspect in 3D Village"
+                        className="rounded-[2px] border border-hairline bg-surface p-1.5 text-ink-muted hover:border-burgundy hover:text-burgundy"
+                        title="Open in 3D Village"
                       >
                         <Box className="h-3.5 w-3.5" />
                       </button>
@@ -365,7 +368,7 @@ export function InfrastructureView({
                         data-testid={`edit-asset-${asset.code}`}
                         onClick={() => openEditModal(asset)}
                         aria-label={`Edit ${asset.name}`}
-                        className="rounded-[2px] border border-hairline p-1.5 text-ink-secondary hover:border-hairline-strong hover:text-ink"
+                        className="rounded-[2px] border border-hairline bg-surface p-1.5 text-ink-secondary hover:border-ink hover:text-ink"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -374,7 +377,7 @@ export function InfrastructureView({
                         data-testid={`delete-asset-${asset.code}`}
                         onClick={() => onDelete(asset.id)}
                         aria-label={`Delete ${asset.name}`}
-                        className="rounded-[2px] border border-hairline p-1.5 text-ink-muted hover:border-critical hover:text-critical"
+                        className="rounded-[2px] border border-hairline bg-surface p-1.5 text-ink-muted hover:border-critical hover:text-critical"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -390,28 +393,33 @@ export function InfrastructureView({
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="infra-modal-title"
         >
-          <div className="w-full max-w-xl rounded-[2px] bg-surface border border-hairline-strong p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-xl rounded-[2px] bg-surface border border-hairline-strong p-6 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-hairline">
-              <h2 id="infra-modal-title" className="font-display text-lg font-bold text-ink">
-                {editingId !== null ? 'Edit Infrastructure Asset' : 'Register Infrastructure Asset'}
-              </h2>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                  SQLite Registry Entry
+                </p>
+                <h2 id="infra-modal-title" className="font-display text-lg font-semibold text-ink">
+                  {editingId !== null ? 'Edit Infrastructure Record' : 'Add Infrastructure Record'}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="rounded-[2px] p-1 text-ink-muted hover:bg-surface-alt hover:text-ink"
+                className="rounded-[2px] p-1 text-ink-muted hover:bg-stone hover:text-ink"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="mb-4 rounded-[2px] bg-critical/10 border border-critical px-3 py-2 text-xs font-mono text-critical">
+              <div className="mb-4 rounded-[2px] bg-critical/8 border border-critical/40 px-3 py-2 text-xs font-medium text-critical">
                 {errorMsg}
               </div>
             )}
@@ -419,8 +427,8 @@ export function InfrastructureView({
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
-                  <label htmlFor="inf-code" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
-                    Persistent ID {editingId === null && '(Auto)'}
+                  <label htmlFor="inf-code" className="block text-xs font-medium text-ink-secondary mb-1">
+                    Asset ID {editingId === null && '(Auto)'}
                   </label>
                   <input
                     id="inf-code"
@@ -428,12 +436,12 @@ export function InfrastructureView({
                     placeholder={form.category === 'housing' ? 'HOUSE-017' : 'Auto'}
                     value={form.code ?? ''}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono text-ink placeholder-ink-muted focus:border-ink focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="inf-name" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
-                    Asset Name
+                  <label htmlFor="inf-name" className="block text-xs font-medium text-ink-secondary mb-1">
+                    Facility Name
                   </label>
                   <input
                     id="inf-name"
@@ -442,14 +450,14 @@ export function InfrastructureView({
                     placeholder="e.g., South Solar Water Pump House"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
-                  <label htmlFor="inf-cat" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-cat" className="block text-xs font-medium text-ink-secondary mb-1">
                     Category
                   </label>
                   <select
@@ -458,7 +466,7 @@ export function InfrastructureView({
                     onChange={(e) =>
                       setForm({ ...form, category: e.target.value as AssetCategory })
                     }
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -469,7 +477,7 @@ export function InfrastructureView({
                 </div>
 
                 <div>
-                  <label htmlFor="inf-cond" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-cond" className="block text-xs font-medium text-ink-secondary mb-1">
                     Condition
                   </label>
                   <select
@@ -487,7 +495,7 @@ export function InfrastructureView({
                               : 40;
                       setForm({ ...form, condition: nextCond, conditionScore: defaultScore });
                     }}
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {CONDITIONS.map((c) => (
                       <option key={c} value={c}>
@@ -498,7 +506,7 @@ export function InfrastructureView({
                 </div>
 
                 <div>
-                  <label htmlFor="inf-score" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-score" className="block text-xs font-medium text-ink-secondary mb-1">
                     Score (0–100)
                   </label>
                   <input
@@ -508,14 +516,14 @@ export function InfrastructureView({
                     max={100}
                     value={form.conditionScore}
                     onChange={(e) => setForm({ ...form, conditionScore: Number(e.target.value) })}
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
-                  <label htmlFor="inf-prio" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-prio" className="block text-xs font-medium text-ink-secondary mb-1">
                     Priority
                   </label>
                   <select
@@ -524,7 +532,7 @@ export function InfrastructureView({
                     onChange={(e) =>
                       setForm({ ...form, priority: e.target.value as PriorityLevel })
                     }
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {PRIORITIES.map((p) => (
                       <option key={p} value={p}>
@@ -534,7 +542,7 @@ export function InfrastructureView({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="inf-stat" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-stat" className="block text-xs font-medium text-ink-secondary mb-1">
                     Status
                   </label>
                   <select
@@ -543,7 +551,7 @@ export function InfrastructureView({
                     onChange={(e) =>
                       setForm({ ...form, status: e.target.value as ProjectStatus })
                     }
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -553,7 +561,7 @@ export function InfrastructureView({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="inf-util" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-util" className="block text-xs font-medium text-ink-secondary mb-1">
                     Utilization (%)
                   </label>
                   <input
@@ -563,14 +571,14 @@ export function InfrastructureView({
                     max={120}
                     value={form.utilizationPct}
                     onChange={(e) => setForm({ ...form, utilizationPct: Number(e.target.value) })}
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label htmlFor="inf-water-status" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-water-status" className="block text-xs font-medium text-ink-secondary mb-1">
                     Water Supply Status
                   </label>
                   <select
@@ -580,7 +588,7 @@ export function InfrastructureView({
                     onChange={(e) =>
                       setForm({ ...form, waterStatus: e.target.value as WaterSupplyStatus })
                     }
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {WATER_STATUSES.map((ws) => (
                       <option key={ws} value={ws}>
@@ -590,7 +598,7 @@ export function InfrastructureView({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="inf-elec-status" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                  <label htmlFor="inf-elec-status" className="block text-xs font-medium text-ink-secondary mb-1">
                     Electricity Supply Status
                   </label>
                   <select
@@ -603,7 +611,7 @@ export function InfrastructureView({
                         electricityStatus: e.target.value as ElectricitySupplyStatus,
                       })
                     }
-                    className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     {ELECTRICITY_STATUSES.map((es) => (
                       <option key={es} value={es}>
@@ -617,7 +625,7 @@ export function InfrastructureView({
               {form.category === 'housing' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label htmlFor="inf-ward" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                    <label htmlFor="inf-ward" className="block text-xs font-medium text-ink-secondary mb-1">
                       Ward Name
                     </label>
                     <input
@@ -625,11 +633,11 @@ export function InfrastructureView({
                       type="text"
                       value={form.wardName ?? 'Ward 1 (North)'}
                       onChange={(e) => setForm({ ...form, wardName: e.target.value })}
-                      className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink focus:border-signal-fill focus:outline-none"
+                      className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="inf-occupants" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                    <label htmlFor="inf-occupants" className="block text-xs font-medium text-ink-secondary mb-1">
                       Residents
                     </label>
                     <input
@@ -639,7 +647,7 @@ export function InfrastructureView({
                       max={25}
                       value={form.occupants ?? 4}
                       onChange={(e) => setForm({ ...form, occupants: Number(e.target.value) })}
-                      className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                      className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
                     />
                   </div>
                   <div className="flex items-end pb-2">
@@ -648,7 +656,7 @@ export function InfrastructureView({
                         type="checkbox"
                         checked={Boolean(form.hasSolarRoof)}
                         onChange={(e) => setForm({ ...form, hasSolarRoof: e.target.checked })}
-                        className="rounded-[2px] border-hairline bg-surface-alt accent-signal-fill"
+                        className="rounded-[2px] border-hairline bg-stone accent-burgundy"
                       />
                       Rooftop Solar PV
                     </label>
@@ -657,7 +665,7 @@ export function InfrastructureView({
               )}
 
               <div>
-                <label htmlFor="inf-cap" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+                <label htmlFor="inf-cap" className="block text-xs font-medium text-ink-secondary mb-1">
                   Capacity Specification
                 </label>
                 <input
@@ -666,20 +674,20 @@ export function InfrastructureView({
                   placeholder="e.g., 80,000 L Storage / 45 kW Solar"
                   value={form.capacityLabel}
                   onChange={(e) => setForm({ ...form, capacityLabel: e.target.value })}
-                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm text-ink focus:border-signal-fill focus:outline-none"
+                  className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="inf-notes" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
-                  Field Inspection Notes
+                <label htmlFor="inf-notes" className="block text-xs font-medium text-ink-secondary mb-1">
+                  Inspection Notes
                 </label>
                 <textarea
                   id="inf-notes"
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm text-ink focus:border-signal-fill focus:outline-none"
+                  className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
 
@@ -687,7 +695,7 @@ export function InfrastructureView({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-[2px] border border-hairline px-4 py-2 text-xs font-mono text-ink-secondary hover:text-ink"
+                  className="rounded-[2px] border border-hairline px-4 py-2 text-xs font-medium text-ink-secondary hover:bg-stone hover:text-ink"
                 >
                   Cancel
                 </button>
@@ -695,9 +703,9 @@ export function InfrastructureView({
                   type="submit"
                   data-testid="btn-save-asset"
                   disabled={submitting}
-                  className="rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60"
+                  className="rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-4 py-2 text-xs font-medium disabled:opacity-60 transition-colors"
                 >
-                  {submitting ? 'Saving...' : editingId !== null ? 'Save Changes' : 'Create Asset'}
+                  {submitting ? 'Saving...' : editingId !== null ? 'Save Changes' : 'Create Record'}
                 </button>
               </div>
             </form>

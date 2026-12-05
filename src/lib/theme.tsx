@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo } from 'react';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light';
 
 export interface ChartPalette {
   grid: string;
@@ -8,10 +8,17 @@ export interface ChartPalette {
   tooltipBg: string;
   tooltipBorder: string;
   tooltipText: string;
+  burgundy: string;
+  archGreen: string;
+  blueprint: string;
+  primary: string;
+  sage: string;
+  water: string;
+  terracotta: string;
   forest: string;
   olive: string;
-  blueprint: string;
   signal: string;
+  warning: string;
   critical: string;
   ok: string;
   graphite: string;
@@ -26,79 +33,45 @@ interface ThemeContextValue {
   chartPalette: ChartPalette;
 }
 
-const STORAGE_KEY = 'terraform2070-theme';
-
-const LIGHT_CHARTS: ChartPalette = {
-  grid: '#CFC9B8',
-  axisText: '#525C44',
-  tooltipBg: '#F5F3EA',
-  tooltipBorder: '#292E29',
-  tooltipText: '#17251E',
-  forest: '#17251E',
-  olive: '#687354',
-  blueprint: '#647F91',
-  signal: '#D87943',
-  critical: '#A63A2B',
-  ok: '#3B6247',
-  graphite: '#292E29',
-  limestone: '#E9E5D8',
-};
-
-const DARK_CHARTS: ChartPalette = {
-  grid: '#2E4036',
-  axisText: '#A9B29B',
-  tooltipBg: '#1F2F27',
-  tooltipBorder: '#687354',
-  tooltipText: '#F5F3EA',
-  forest: '#E9E5D8',
-  olive: '#879471',
-  blueprint: '#8BA8B9',
-  signal: '#D87943',
-  critical: '#E06D58',
-  ok: '#7FA987',
-  graphite: '#A9B29B',
-  limestone: '#E9E5D8',
+const EDITORIAL_CHARTS: ChartPalette = {
+  grid: '#D8D2C8',
+  axisText: '#77736D',
+  tooltipBg: '#FAF9F5',
+  tooltipBorder: '#D8D2C8',
+  tooltipText: '#282725',
+  burgundy: '#A34F42',
+  archGreen: '#687B65',
+  blueprint: '#526B7A',
+  primary: '#687B65',
+  sage: '#687B65',
+  water: '#526B7A',
+  terracotta: '#A34F42',
+  forest: '#607E60',
+  olive: '#687B65',
+  signal: '#A34F42',
+  warning: '#C18B43',
+  critical: '#B64F45',
+  ok: '#607E60',
+  graphite: '#53504B',
+  limestone: '#F0EDE5',
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-  } catch {
-    // Fallback to light limestone mode
-  }
-  return 'light';
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
-
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage quota issues
-    }
-  }, [theme]);
+    document.documentElement.classList.remove('dark');
+  }, []);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      theme,
-      isDark: theme === 'dark',
-      toggleTheme: () => setThemeState((prev) => (prev === 'light' ? 'dark' : 'light')),
-      setTheme: (mode: ThemeMode) => setThemeState(mode),
-      chartPalette: theme === 'dark' ? DARK_CHARTS : LIGHT_CHARTS,
+      theme: 'light',
+      isDark: false,
+      toggleTheme: () => {},
+      setTheme: () => {},
+      chartPalette: EDITORIAL_CHARTS,
     }),
-    [theme],
+    [],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

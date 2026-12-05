@@ -97,15 +97,15 @@ export function BudgetView({
     <div className="space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
-            CAPITAL WORKS &amp; BOQ ESTIMATES (INR) · SAMPLE PLANNING RATES
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Capital Works &amp; Fiscal Allocation · INR Schedule
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
-            Budget Planning &amp; Cost-Benefit Matrix
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
+            Budget &amp; Development
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-            Compute itemized BOQ budgets (Quantity × Unit Price), evaluate sector allocations, and
-            compare infrastructure scenarios by capital efficiency.
+          <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+            Manage itemized project estimates in INR, review sector allocations, and compare
+            village infrastructure scenarios by capital efficiency.
           </p>
         </div>
 
@@ -113,7 +113,7 @@ export function BudgetView({
           aria-label="Filter budget by scenario"
           value={scenarioFilter}
           onChange={(e) => setScenarioFilter(e.target.value)}
-          className="rounded-[2px] bg-surface border border-hairline px-3.5 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+          className="rounded-[2px] bg-surface border border-hairline px-3.5 py-2 text-xs font-medium text-ink focus:border-ink focus:outline-none shrink-0"
         >
           <option value="all">All Budget Scenarios</option>
           {uniqueScenarios.map((sc) => (
@@ -124,59 +124,83 @@ export function BudgetView({
         </select>
       </section>
 
-      {/* Ruled 4-Cell Fiscal Ledger */}
-      <section className="rounded-[2px] border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
+      {/* Hairline-ruled Fiscal Summary Band */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-hairline border border-hairline rounded-[2px]">
         <div className="bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Total Estimated CAPEX</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-signal tabular-nums">
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+            Total Estimated Capital
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold text-ink tabular-nums">
             {formatInr(summary.totalBudgetInr)}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+          <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
             ₹{summary.totalBudgetInr.toLocaleString('en-IN')} · {visibleItems.length} items
           </p>
         </div>
         <div className="bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Cost per Resident</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-ink tabular-nums">
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+            Cost per Resident
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold text-ink tabular-nums">
             ₹{summary.costPerBeneficiaryInr.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+          <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
             {snapshot.village.totalPopulation.toLocaleString('en-IN')} residents
           </p>
         </div>
         <div className="bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Weighted Impact</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-ok tabular-nums">
-            {summary.weightedBenefitScore}/100
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+            Weighted Community Impact
           </p>
-          <p className="mt-1 font-mono text-[11px] text-ink-muted">Budget-weighted community benefit</p>
+          <p className="mt-2 font-display text-3xl font-semibold text-arch-green tabular-nums">
+            {summary.weightedBenefitScore}
+            <span className="font-mono text-sm font-normal text-ink-muted">/100</span>
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">Budget-weighted benefit score</p>
         </div>
         <div className="bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Scenarios Tracked</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-blueprint tabular-nums">
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+            Scenarios Tracked
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold text-blueprint tabular-nums">
             {allSummary.scenarioTotals.length}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-ink-muted">
-            + {snapshot.scenarios.length} water scenarios
+          <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
+            Plus {snapshot.scenarios.length} water models
           </p>
         </div>
       </section>
 
       {/* Allocation Chart + Add Line Item Form */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-7 rounded-[2px] bg-surface border border-hairline p-6">
-          <h2 className="font-display text-base font-bold text-ink mb-1">
-            Sector Budget Allocation (₹ Lakhs)
-          </h2>
-          <p className="text-xs text-ink-muted mb-5">
-            Direct sum of itemized quantity × unit price per sector
-          </p>
+          <div className="border-b border-hairline pb-3.5 mb-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Fig. 01 — Sector Outlay
+            </p>
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Sector Budget Allocation (₹ Lakhs)
+            </h2>
+          </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 6, right: 16, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
-                <XAxis dataKey="sector" stroke={chartPalette.axisText} fontSize={11} />
-                <YAxis stroke={chartPalette.axisText} fontSize={11} unit=" L" />
+                <CartesianGrid strokeDasharray="2 3" stroke={chartPalette.grid} vertical={false} />
+                <XAxis
+                  dataKey="sector"
+                  stroke={chartPalette.axisText}
+                  fontSize={10.5}
+                  interval={0}
+                  tickLine={false}
+                />
+                <YAxis
+                  stroke={chartPalette.axisText}
+                  fontSize={11}
+                  width={48}
+                  tickFormatter={(v) => `${v} L`}
+                  tickLine={false}
+                  style={{ fontFamily: 'IBM Plex Mono, monospace' }}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: chartPalette.tooltipBg,
@@ -184,14 +208,15 @@ export function BudgetView({
                     borderRadius: '2px',
                     fontSize: '12px',
                     color: chartPalette.tooltipText,
+                    boxShadow: 'none',
                   }}
                 />
                 <Bar
                   dataKey="lakhs"
                   name="Estimated Cost (₹ Lakhs)"
-                  fill={chartPalette.olive}
-                  radius={[2, 2, 0, 0]}
-                  barSize={34}
+                  fill={chartPalette.blueprint}
+                  radius={[1, 1, 0, 0]}
+                  barSize={32}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -202,17 +227,20 @@ export function BudgetView({
           onSubmit={handleSubmit}
           className="xl:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-3.5"
         >
-          <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3">
-            Add Estimated BOQ Item
-          </h2>
+          <div className="border-b border-hairline pb-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Cost Schedule Entry
+            </p>
+            <h2 className="font-display text-lg font-semibold text-ink">Add Budget Line Item</h2>
+          </div>
           {errorMsg && (
-            <p className="rounded-[2px] bg-critical/10 border border-critical px-3 py-2 text-xs font-mono text-critical">
+            <p className="rounded-[2px] bg-critical/8 border border-critical/35 px-3 py-2 text-xs font-medium text-critical">
               {errorMsg}
             </p>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="bud-scen" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+              <label htmlFor="bud-scen" className="block text-xs font-medium text-ink-secondary mb-1">
                 Scenario Group
               </label>
               <input
@@ -221,11 +249,11 @@ export function BudgetView({
                 required
                 value={form.scenarioName}
                 onChange={(e) => setForm({ ...form, scenarioName: e.target.value })}
-                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink focus:border-signal-fill focus:outline-none"
+                className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-sec" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+              <label htmlFor="bud-sec" className="block text-xs font-medium text-ink-secondary mb-1">
                 Sector
               </label>
               <select
@@ -234,7 +262,7 @@ export function BudgetView({
                 onChange={(e) =>
                   setForm({ ...form, sector: e.target.value as BudgetItem['sector'] })
                 }
-                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
               >
                 {SECTORS.map((s) => (
                   <option key={s} value={s}>
@@ -246,7 +274,7 @@ export function BudgetView({
           </div>
 
           <div>
-            <label htmlFor="bud-item" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+            <label htmlFor="bud-item" className="block text-xs font-medium text-ink-secondary mb-1">
               Line Item Description
             </label>
             <input
@@ -256,13 +284,13 @@ export function BudgetView({
               placeholder="e.g., Rainwater Recharge Percolation Pit"
               value={form.itemName}
               onChange={(e) => setForm({ ...form, itemName: e.target.value })}
-              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
+              className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-ink focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label htmlFor="bud-qty" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+              <label htmlFor="bud-qty" className="block text-xs font-medium text-ink-secondary mb-1">
                 Quantity
               </label>
               <input
@@ -272,11 +300,11 @@ export function BudgetView({
                 step={0.5}
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-unit" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+              <label htmlFor="bud-unit" className="block text-xs font-medium text-ink-secondary mb-1">
                 Unit
               </label>
               <input
@@ -284,11 +312,11 @@ export function BudgetView({
                 type="text"
                 value={form.unit}
                 onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-price" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+              <label htmlFor="bud-price" className="block text-xs font-medium text-ink-secondary mb-1">
                 Unit Price (₹)
               </label>
               <input
@@ -298,14 +326,14 @@ export function BudgetView({
                 step={5000}
                 value={form.unitPriceInr}
                 onChange={(e) => setForm({ ...form, unitPriceInr: Number(e.target.value) })}
-                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
+                className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-xs font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1 font-mono text-xs text-ink-muted">
-            <span>Calculated Line Total:</span>
-            <span className="text-sm font-semibold text-signal tabular-nums">
+          <div className="flex items-center justify-between pt-1 text-xs text-ink-secondary">
+            <span>Calculated Line Total</span>
+            <span className="font-mono text-sm font-semibold text-burgundy tabular-nums">
               {formatInr(form.quantity * form.unitPriceInr)}
             </span>
           </div>
@@ -313,7 +341,7 @@ export function BudgetView({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-4 py-2 text-xs font-medium disabled:opacity-60 transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
             {submitting ? 'Saving...' : 'Add Budget Estimate'}
@@ -323,12 +351,15 @@ export function BudgetView({
 
       {/* Itemized Cost Table */}
       <section className="rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
-        <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3 mb-4">
-          Itemized Budget Schedule (Planning Estimates)
-        </h2>
-        <table className="w-full text-left border-collapse text-sm">
+        <div className="border-b border-hairline pb-3.5 mb-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Bill of Quantities
+          </p>
+          <h2 className="font-display text-lg font-semibold text-ink">Itemized Budget Schedule</h2>
+        </div>
+        <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
+            <tr className="border-b border-hairline font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">Item</th>
               <th className="py-2.5 px-3 font-medium">Scenario</th>
               <th className="py-2.5 px-3 font-medium">Sector</th>
@@ -343,23 +374,23 @@ export function BudgetView({
             {visibleItems.map((item) => {
               const total = item.quantity * item.unitPriceInr;
               return (
-                <tr key={item.id} className="hover:bg-surface-alt">
+                <tr key={item.id} className="hover:bg-stone/35 transition-colors">
                   <td className="py-3 pr-4">
-                    <p className="font-semibold text-ink">{item.itemName}</p>
+                    <p className="text-sm font-medium text-ink">{item.itemName}</p>
                     <p className="text-xs text-ink-muted">{item.notes}</p>
                   </td>
-                  <td className="py-3 px-3 text-xs text-ink-secondary">{item.scenarioName}</td>
-                  <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{item.sector}</td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink">
+                  <td className="py-3 px-3 text-ink-secondary">{item.scenarioName}</td>
+                  <td className="py-3 px-3 text-ink-secondary">{item.sector}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-ink">
                     {item.quantity} {item.unit}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink-secondary">
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-ink-secondary">
                     ₹{item.unitPriceInr.toLocaleString('en-IN')}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs font-semibold tabular-nums text-signal">
+                  <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-ink">
                     {formatInr(total)}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ok">
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-arch-green font-medium">
                     {item.expectedBenefitScore}/100
                   </td>
                   <td className="py-3 pl-3 text-right">
@@ -367,7 +398,7 @@ export function BudgetView({
                       type="button"
                       onClick={() => onDeleteBudgetItem(item.id)}
                       aria-label={`Delete budget item ${item.itemName}`}
-                      className="rounded-[2px] p-1.5 text-ink-muted hover:text-critical"
+                      className="rounded-[2px] p-1.5 text-ink-muted hover:text-critical hover:bg-critical/10 transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -381,36 +412,42 @@ export function BudgetView({
 
       {/* Scenario Cost-Benefit Comparison Matrix */}
       <section className="rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
-        <h2 className="font-display text-base font-bold text-ink mb-1">
-          Scenario Cost-Benefit Comparison Matrix
-        </h2>
-        <p className="text-xs text-ink-muted mb-4">
-          Saved hydrological simulation scenarios ranked by water availability gained per ₹ Lakh
-        </p>
-        <table className="w-full text-left border-collapse text-sm">
+        <div className="border-b border-hairline pb-3.5 mb-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Capital Efficiency Matrix
+          </p>
+          <h2 className="font-display text-lg font-semibold text-ink">
+            Scenario Cost-Benefit Comparison
+          </h2>
+        </div>
+        <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
+            <tr className="border-b border-hairline font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">Scenario</th>
-              <th className="py-2.5 px-3 font-medium text-right">Water Avail.</th>
+              <th className="py-2.5 px-3 font-medium text-right">Water Availability</th>
               <th className="py-2.5 px-3 font-medium text-right">Daily Shortage</th>
-              <th className="py-2.5 px-3 font-medium text-right">Estimated CAPEX</th>
-              <th className="py-2.5 pl-3 font-medium text-right">Avail. / ₹L Index</th>
+              <th className="py-2.5 px-3 font-medium text-right">Estimated Capital</th>
+              <th className="py-2.5 pl-3 font-medium text-right">Efficiency Index</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-hairline font-mono text-xs tabular-nums">
+          <tbody className="divide-y divide-hairline tabular-nums">
             {scenarioMatrix.map((row) => (
-              <tr key={row.name} className="hover:bg-surface-alt">
-                <td className="py-3 pr-4 font-sans font-semibold text-ink">{row.name}</td>
-                <td className="py-3 px-3 text-right text-blueprint font-semibold">{row.availabilityPct}%</td>
-                <td className="py-3 px-3 text-right text-critical">
+              <tr key={row.name} className="hover:bg-stone/35 transition-colors">
+                <td className="py-3 pr-4 text-sm font-medium text-ink">{row.name}</td>
+                <td className="py-3 px-3 text-right font-mono text-blueprint font-semibold">
+                  {row.availabilityPct}%
+                </td>
+                <td className="py-3 px-3 text-right font-mono text-critical font-medium">
                   {row.dailyShortageLpd > 0
                     ? `${(row.dailyShortageLpd / 1000).toFixed(1)} kL/d`
                     : '0.0 kL/d (Resolved)'}
                 </td>
-                <td className="py-3 px-3 text-right text-ink">
+                <td className="py-3 px-3 text-right font-mono text-ink">
                   {formatInr(row.estimatedCapexInr)}
                 </td>
-                <td className="py-3 pl-3 text-right text-ok font-semibold">{row.efficiencyIndex}</td>
+                <td className="py-3 pl-3 text-right font-mono text-arch-green font-semibold">
+                  {row.efficiencyIndex}
+                </td>
               </tr>
             ))}
           </tbody>

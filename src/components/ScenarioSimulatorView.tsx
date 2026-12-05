@@ -98,67 +98,70 @@ export function ScenarioSimulatorView({
 
   return (
     <div className="space-y-6">
-      {/* Header Band */}
+      {/* Editorial Masthead */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-olive">
-            MODULE 10 // POLICY &amp; INFRASTRUCTURE STRESS-TESTING ENGINE
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Scenario Laboratory · Comparative Stress Testing
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            What-If Scenario Simulator
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            Simulations
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
-            Stress-test demographic expansion, hydraulic supply capacity, solar microgrid scaling,
-            and fiscal headroom against live SQLite baseline telemetry.
+          <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+            Model population growth, water supply expansion, solar capacity, and development
+            budgets against your current village baseline.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               setInputs(defaultInputs);
               setSavedOk(false);
             }}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:border-hairline-strong px-3 py-2 text-xs font-medium text-ink transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:bg-stone hover:border-hairline-strong px-3.5 py-2 text-xs font-medium text-ink transition-colors whitespace-nowrap"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-olive" /> Reset Preset
+            <RotateCcw className="h-3.5 w-3.5 text-ink-muted" /> Reset Preset
           </button>
           <button
             type="button"
             onClick={handleAnalyzeWithAI}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest hover:opacity-90 px-3.5 py-2 text-xs font-semibold transition-opacity"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap"
           >
-            <Bot className="h-3.5 w-3.5" /> Analyze Scenario with AI
+            <Bot className="h-3.5 w-3.5" /> Analyze with AI Assistant
           </button>
         </div>
       </section>
 
       {/* Main Split: 6 Interactive Inputs + Live Outputs & Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: 6 What-If Control Sliders */}
-        <section className="lg:col-span-5 rounded-[2px] bg-surface border border-hairline p-5 space-y-5">
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-signal" />
-              <h2 className="font-display text-base font-semibold text-ink">
+        <section className="lg:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-5">
+          <div className="flex items-end justify-between border-b border-hairline pb-3.5">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Control Variables
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-burgundy" />
                 Scenario Parameters
               </h2>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              6 CONTROLS
-            </span>
+            <span className="font-mono text-[10px] uppercase text-ink-muted">6 Factors</span>
           </div>
 
           <div className="space-y-4 text-xs">
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Population Growth Shock (%)</span>
-                <span className="font-mono text-signal font-semibold tabular-nums">
-                  +{inputs.populationGrowthPct}% ({result.projected.population.toLocaleString()} pop)
+                <label htmlFor="sim-pop-growth" className="text-ink-secondary font-medium">
+                  Population Growth (%)
+                </label>
+                <span className="font-mono font-semibold text-burgundy tabular-nums">
+                  +{inputs.populationGrowthPct}% ({result.projected.population.toLocaleString()})
                 </span>
               </div>
               <input
+                id="sim-pop-growth"
                 type="range"
                 data-testid="whatif-pop-slider"
                 min={0}
@@ -166,18 +169,21 @@ export function ScenarioSimulatorView({
                 step={1}
                 value={inputs.populationGrowthPct}
                 onChange={(e) => handlePopulationGrowthChange(Number(e.target.value))}
-                className="w-full accent-[#D87943]"
+                className="w-full"
               />
             </div>
 
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Number of Households</span>
-                <span className="font-mono text-ink font-semibold tabular-nums">
+                <label htmlFor="sim-households" className="text-ink-secondary font-medium">
+                  Number of Households
+                </label>
+                <span className="font-mono font-semibold text-ink tabular-nums">
                   {inputs.householdCount.toLocaleString()}
                 </span>
               </div>
               <input
+                id="sim-households"
                 type="range"
                 min={900}
                 max={2000}
@@ -186,18 +192,21 @@ export function ScenarioSimulatorView({
                 onChange={(e) =>
                   setInputs((p) => ({ ...p, householdCount: Number(e.target.value) }))
                 }
-                className="w-full accent-[#687354]"
+                className="w-full"
               />
             </div>
 
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Water Supply Capacity (L/day)</span>
-                <span className="font-mono text-blueprint font-semibold tabular-nums">
+                <label htmlFor="sim-water-cap" className="text-ink-secondary font-medium">
+                  Water Supply Capacity (L/day)
+                </label>
+                <span className="font-mono font-semibold text-blueprint tabular-nums">
                   {inputs.waterSupplyCapacityLpd.toLocaleString()} L/d
                 </span>
               </div>
               <input
+                id="sim-water-cap"
                 type="range"
                 min={250000}
                 max={800000}
@@ -206,18 +215,21 @@ export function ScenarioSimulatorView({
                 onChange={(e) =>
                   setInputs((p) => ({ ...p, waterSupplyCapacityLpd: Number(e.target.value) }))
                 }
-                className="w-full accent-[#647F91]"
+                className="w-full"
               />
             </div>
 
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Grid Electricity Supply (kWh/day)</span>
-                <span className="font-mono text-signal font-semibold tabular-nums">
+                <label htmlFor="sim-grid-elec" className="text-ink-secondary font-medium">
+                  Grid Electricity Supply (kWh/day)
+                </label>
+                <span className="font-mono font-semibold text-blueprint tabular-nums">
                   {inputs.electricityGenerationKwh.toLocaleString()} kWh/d
                 </span>
               </div>
               <input
+                id="sim-grid-elec"
                 type="range"
                 min={800}
                 max={4500}
@@ -226,19 +238,22 @@ export function ScenarioSimulatorView({
                 onChange={(e) =>
                   setInputs((p) => ({ ...p, electricityGenerationKwh: Number(e.target.value) }))
                 }
-                className="w-full accent-[#D87943]"
+                className="w-full"
               />
             </div>
 
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Solar Panel Installations (kW)</span>
-                <span className="font-mono text-ok font-semibold tabular-nums">
+                <label htmlFor="sim-solar" className="text-ink-secondary font-medium">
+                  Solar Installations (kW)
+                </label>
+                <span className="font-mono font-semibold text-arch-green tabular-nums">
                   {inputs.solarPanelCapacityKw} kW (~
                   {result.projected.solarGenerationKwh.toLocaleString()} kWh/d)
                 </span>
               </div>
               <input
+                id="sim-solar"
                 type="range"
                 min={100}
                 max={900}
@@ -247,18 +262,21 @@ export function ScenarioSimulatorView({
                 onChange={(e) =>
                   setInputs((p) => ({ ...p, solarPanelCapacityKw: Number(e.target.value) }))
                 }
-                className="w-full accent-[#687354]"
+                className="w-full"
               />
             </div>
 
             <div>
               <div className="flex justify-between gap-2 mb-1.5">
-                <span className="text-ink-secondary font-medium">Development Budget (INR)</span>
-                <span className="font-mono text-ink font-semibold tabular-nums">
+                <label htmlFor="sim-budget" className="text-ink-secondary font-medium">
+                  Development Budget (INR)
+                </label>
+                <span className="font-mono font-semibold text-ink tabular-nums">
                   {formatINR(inputs.developmentBudgetInr)}
                 </span>
               </div>
               <input
+                id="sim-budget"
                 type="range"
                 min={2000000}
                 max={35000000}
@@ -267,18 +285,17 @@ export function ScenarioSimulatorView({
                 onChange={(e) =>
                   setInputs((p) => ({ ...p, developmentBudgetInr: Number(e.target.value) }))
                 }
-                className="w-full accent-[#687354]"
+                className="w-full"
               />
             </div>
           </div>
 
-          {/* Save Scenario to SQLite */}
           <div className="border-t border-hairline pt-4 space-y-2.5">
             <label
               htmlFor="scenario-name-input"
-              className="block font-mono text-[10px] uppercase tracking-[0.12em] text-olive"
+              className="block font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted"
             >
-              ARCHIVE SCENARIO RECORD
+              Archive Scenario to SQLite
             </label>
             <input
               id="scenario-name-input"
@@ -286,42 +303,41 @@ export function ScenarioSimulatorView({
               value={scenarioName}
               onChange={(e) => setScenarioName(e.target.value)}
               placeholder="Scenario label..."
-              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-signal focus:outline-none"
+              className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
             />
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleSaveToDb}
-                className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface-alt hover:bg-surface-hover border border-hairline-strong px-3.5 py-2 text-xs font-medium text-ink disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-[2px] bg-ink hover:bg-ink-secondary text-surface px-4 py-2 text-xs font-medium disabled:opacity-50 transition-colors"
               >
-                <Save className="h-3.5 w-3.5 text-signal" />{' '}
-                {saving ? 'Saving...' : 'Save Scenario to SQLite'}
+                <Save className="h-3.5 w-3.5" />{' '}
+                {saving ? 'Saving...' : 'Save Scenario'}
               </button>
               {savedOk && (
-                <span className="font-mono text-[11px] text-ok inline-flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> SAVED
+                <span className="font-mono text-[11px] font-medium text-arch-green inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Saved
                 </span>
               )}
             </div>
           </div>
         </section>
 
-        {/* Right: Auto-Calculated Outputs + Current vs Future Comparison Chart */}
+        {/* Right: Hairline Output Ledger + Comparison Chart */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Ruled 2x2 Output Engineering Ledger */}
-          <div className="border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 gap-px rounded-[2px] overflow-hidden">
-            <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                FUTURE WATER DEMAND &amp; BALANCE
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-hairline border border-hairline rounded-[2px]">
+            <div className="bg-surface p-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Projected Water Demand
               </p>
-              <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular-nums">
+              <p className="mt-2 font-display text-3xl font-semibold text-ink tabular-nums">
                 {result.projected.waterDemandLpd.toLocaleString()}{' '}
-                <span className="text-xs font-mono font-normal text-ink-muted">L/day</span>
+                <span className="font-mono text-xs font-normal text-ink-muted">L/day</span>
               </p>
               <p
-                className={`mt-1.5 font-mono text-[11px] font-medium ${
-                  result.projected.waterShortageLpd > 0 ? 'text-critical' : 'text-ok'
+                className={`mt-1.5 font-mono text-[11px] font-medium tabular-nums ${
+                  result.projected.waterShortageLpd > 0 ? 'text-critical' : 'text-arch-green'
                 }`}
               >
                 {result.projected.waterShortageLpd > 0
@@ -330,17 +346,17 @@ export function ScenarioSimulatorView({
               </p>
             </div>
 
-            <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                FUTURE ELECTRICITY DEMAND &amp; BALANCE
+            <div className="bg-surface p-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Projected Electricity Demand
               </p>
-              <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular-nums">
+              <p className="mt-2 font-display text-3xl font-semibold text-ink tabular-nums">
                 {result.projected.electricityDemandKwh.toLocaleString()}{' '}
-                <span className="text-xs font-mono font-normal text-ink-muted">kWh/day</span>
+                <span className="font-mono text-xs font-normal text-ink-muted">kWh/day</span>
               </p>
               <p
-                className={`mt-1.5 font-mono text-[11px] font-medium ${
-                  result.projected.electricityShortageKwh > 0 ? 'text-critical' : 'text-ok'
+                className={`mt-1.5 font-mono text-[11px] font-medium tabular-nums ${
+                  result.projected.electricityShortageKwh > 0 ? 'text-critical' : 'text-arch-green'
                 }`}
               >
                 {result.projected.electricityShortageKwh > 0
@@ -349,25 +365,25 @@ export function ScenarioSimulatorView({
               </p>
             </div>
 
-            <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                ESTIMATED DEVELOPMENT EXPENSES
+            <div className="bg-surface p-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Estimated Development Cost
               </p>
-              <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular-nums">
+              <p className="mt-2 font-display text-3xl font-semibold text-ink tabular-nums">
                 {formatINR(result.financials.estimatedExpensesInr)}
               </p>
               <p className="mt-1.5 text-xs text-ink-muted">
-                Illustrative CAPEX for required infrastructure expansion
+                Capital outlay required for infrastructure expansion
               </p>
             </div>
 
-            <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                REMAINING BUDGET / OVERRUN
+            <div className="bg-surface p-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Budget Balance
               </p>
               <p
-                className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${
-                  result.financials.isOverBudget ? 'text-critical' : 'text-ok'
+                className={`mt-2 font-display text-3xl font-semibold tabular-nums ${
+                  result.financials.isOverBudget ? 'text-critical' : 'text-arch-green'
                 }`}
               >
                 {result.financials.isOverBudget
@@ -376,26 +392,20 @@ export function ScenarioSimulatorView({
               </p>
               <p className="mt-1.5 text-xs text-ink-muted">
                 {result.financials.isOverBudget
-                  ? 'Budget Overrun — Phase Capex'
-                  : 'Within Allocated Budget'}
+                  ? 'Over budget — phase capital works'
+                  : 'Within allocated development budget'}
               </p>
             </div>
           </div>
 
-          {/* Current Village vs Future Scenario Chart */}
-          <section className="rounded-[2px] bg-surface border border-hairline p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-3 mb-4">
-              <div>
-                <h2 className="font-display text-base font-semibold text-ink">
-                  Current Village vs. Future Scenario Comparison
-                </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Side-by-side baseline telemetry against projected What-If demands &amp; capacities.
-                </p>
-              </div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                NORMALIZED METRICS
-              </span>
+          <section className="rounded-[2px] bg-surface border border-hairline p-6">
+            <div className="border-b border-hairline pb-3.5 mb-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Fig. 01 — Baseline Comparison
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Current Baseline vs. Projected Scenario
+              </h2>
             </div>
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -410,16 +420,19 @@ export function ScenarioSimulatorView({
                       .replace('Solar Output (100 kWh)', 'Solar Output'),
                   }))}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
+                  <CartesianGrid strokeDasharray="2 3" stroke={chartPalette.grid} vertical={false} />
                   <XAxis
                     dataKey="shortLabel"
                     stroke={chartPalette.axisText}
                     tick={{ fill: chartPalette.axisText, fontSize: 11 }}
+                    tickLine={false}
                     interval={0}
                   />
                   <YAxis
                     stroke={chartPalette.axisText}
                     tick={{ fill: chartPalette.axisText, fontSize: 11 }}
+                    tickLine={false}
+                    style={{ fontFamily: 'IBM Plex Mono, monospace' }}
                   />
                   <Tooltip
                     contentStyle={{
@@ -428,9 +441,10 @@ export function ScenarioSimulatorView({
                       color: chartPalette.tooltipText,
                       borderRadius: '2px',
                       fontSize: '12px',
+                      boxShadow: 'none',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', color: chartPalette.axisText }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: chartPalette.axisText }} />
                   <Bar
                     dataKey="current"
                     name="Current Village"
@@ -440,8 +454,8 @@ export function ScenarioSimulatorView({
                   />
                   <Bar
                     dataKey="scenario"
-                    name="Future Scenario"
-                    fill={chartPalette.signal}
+                    name="Projected Scenario"
+                    fill={chartPalette.archGreen}
                     radius={[1, 1, 0, 0]}
                     isAnimationActive={false}
                   />
@@ -454,27 +468,27 @@ export function ScenarioSimulatorView({
 
       {/* Infrastructure Requirements & Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-[2px] bg-surface border border-hairline p-5">
-          <div className="flex items-baseline justify-between border-b border-hairline pb-3 mb-4">
-            <h2 className="font-display text-base font-semibold text-ink">
-              Auto-Calculated Infrastructure Expansion Requirements
+        <section className="lg:col-span-7 rounded-[2px] bg-surface border border-hairline p-6">
+          <div className="border-b border-hairline pb-3.5 mb-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Capacity Expansion Schedule
+            </p>
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Estimated Infrastructure Additions Needed
             </h2>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              CAPACITY DELTA
-            </span>
           </div>
-          <div className="border border-hairline bg-hairline grid grid-cols-2 sm:grid-cols-3 gap-px rounded-[2px] overflow-hidden text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-hairline border border-hairline text-xs">
             {[
               { label: 'New 100kL Water Tanks', val: result.infrastructureRequirements.extraWaterTanks },
               { label: 'New 250kVA Transformers', val: result.infrastructureRequirements.extraTransformers },
               { label: 'New School Classrooms', val: result.infrastructureRequirements.extraClassrooms },
               { label: 'New PHC Hospital Beds', val: result.infrastructureRequirements.extraHealthBeds },
               { label: 'New Composting Units', val: result.infrastructureRequirements.extraCompostUnits },
-              { label: 'Added Solar PV Capacity', val: `${result.infrastructureRequirements.extraSolarKw} kW` },
+              { label: 'Added Solar Capacity', val: `${result.infrastructureRequirements.extraSolarKw} kW` },
             ].map((item) => (
-              <div key={item.label} className="bg-surface-alt p-3.5">
+              <div key={item.label} className="bg-surface p-4">
                 <p className="text-ink-secondary">{item.label}</p>
-                <p className="mt-1.5 font-mono text-lg font-semibold text-signal tabular-nums">
+                <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular-nums">
                   +{item.val}
                 </p>
               </div>
@@ -482,24 +496,24 @@ export function ScenarioSimulatorView({
           </div>
         </section>
 
-        <section className="lg:col-span-5 rounded-[2px] bg-surface border border-hairline p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 className="font-display text-base font-semibold text-ink flex items-center gap-2">
+        <section className="lg:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-4">
+          <div className="border-b border-hairline pb-3.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Engineering Evaluation
+            </p>
+            <h2 className="font-display text-lg font-semibold text-ink flex items-center gap-2">
               {result.financials.isOverBudget && (
                 <AlertTriangle className="h-4 w-4 text-critical" />
               )}
-              Scenario Assessment Notes
+              Scenario Assessment
             </h2>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              DIAGNOSTICS
-            </span>
           </div>
 
-          <div className="space-y-2 text-xs text-ink-secondary">
+          <div className="space-y-2.5 text-sm text-ink-secondary">
             {result.summaryNotes.map((note, idx) => (
-              <p key={idx} className="leading-relaxed flex gap-2">
-                <span className="font-mono text-olive shrink-0">
-                  {String(idx + 1).padStart(2, '0')}.
+              <p key={idx} className="leading-relaxed flex gap-2.5">
+                <span className="font-mono text-xs font-semibold text-burgundy shrink-0 mt-0.5 tabular-nums">
+                  0{idx + 1}.
                 </span>
                 <span>{note}</span>
               </p>
@@ -507,17 +521,17 @@ export function ScenarioSimulatorView({
           </div>
 
           {result.financials.breakdown.length > 0 && (
-            <div className="border-t border-hairline pt-3 space-y-1.5 text-xs">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                ESTIMATED CAPEX BREAKDOWN
+            <div className="border-t border-hairline pt-3.5 space-y-1 text-xs">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] font-semibold text-ink mb-2">
+                Estimated Cost Breakdown
               </p>
               {result.financials.breakdown.map((b) => (
                 <div
                   key={b.label}
-                  className="flex justify-between py-1 border-b border-hairline last:border-b-0"
+                  className="flex justify-between py-1.5 border-b border-hairline last:border-b-0"
                 >
                   <span className="text-ink-secondary">{b.label}</span>
-                  <span className="font-mono text-ink tabular-nums">
+                  <span className="font-mono font-medium text-ink tabular-nums">
                     {formatINR(b.costInr)}
                   </span>
                 </div>

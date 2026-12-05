@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Cpu, FileSpreadsheet, Send, Sparkles } from 'lucide-react';
+import { Cpu, FileSpreadsheet, Send } from 'lucide-react';
 import { computeVillageKPIs, formatInr, runWaterSimulation } from '../lib/simulation';
 import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
 
@@ -91,51 +91,48 @@ export function AIAssistantView({
     <div className="space-y-6">
       <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-olive">
-            MODULE 11 // DATA-GROUNDED VILLAGE ANALYST ·{' '}
-            {snapshot.runtime.geminiConfigured
-              ? 'SERVER GEMINI AI + DETERMINISTIC FALLBACK'
-              : 'DETERMINISTIC RULE ENGINE ACTIVE'}
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Planning Advisory Desk · Grounded in Live SQLite Telemetry
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-            AI Smart Village Assistant
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            AI Assistant
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
-            Strictly grounded in live SQLite telemetry — water tank reserves, electricity grid load,
-            waste diversion, smart alerts, asset conditions, and capital budgets.
+          <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
+            Query village water reserves, electricity load, waste diversion, active alerts,
+            infrastructure condition, and capital budgets in plain language.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             disabled={loading}
             onClick={handleGenerateExecutiveReport}
-            className="inline-flex items-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-4 py-2 text-xs font-medium disabled:opacity-50 transition-colors whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            Generate AI Village Report
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Generate Village Summary
           </button>
 
-          <div className="flex items-center p-0.5 rounded-[2px] bg-surface border border-hairline">
+          <div className="flex items-center p-0.5 rounded-[2px] bg-stone/60 border border-hairline">
             <button
               type="button"
               onClick={() => setMode('auto')}
               className={`inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'auto'
-                  ? 'bg-signal-fill text-warmwhite font-semibold'
-                  : 'text-ink-secondary hover:text-ink'
+                  ? 'bg-surface text-ink border border-hairline'
+                  : 'text-ink-muted hover:text-ink border border-transparent'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" /> Auto (Gemini / Rules)
+              Auto (AI / Rules)
             </button>
             <button
               type="button"
               onClick={() => setMode('rule-based')}
               className={`inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'rule-based'
-                  ? 'bg-signal-fill text-warmwhite font-semibold'
-                  : 'text-ink-secondary hover:text-ink'
+                  ? 'bg-surface text-ink border border-hairline'
+                  : 'text-ink-muted hover:text-ink border border-transparent'
               }`}
             >
               <Cpu className="h-3.5 w-3.5" /> Rule Engine
@@ -145,92 +142,87 @@ export function AIAssistantView({
       </section>
 
       {notice && (
-        <div className="rounded-[2px] bg-surface-alt border border-signal px-4 py-3 text-xs text-signal">
+        <div className="rounded-[2px] bg-warning/10 border border-warning/40 px-4 py-3 text-xs text-ink font-medium">
           {notice}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-[2px] bg-surface-alt border border-critical px-4 py-3 text-xs text-critical">
+        <div className="rounded-[2px] bg-critical/8 border border-critical/40 px-4 py-3 text-xs text-critical font-medium">
           {errorMsg}
         </div>
       )}
 
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Grounded Data Context Sidebar */}
-        <div className="xl:col-span-4 space-y-5">
+        {/* Left Reference Column: Grounded Context + Editorial Prompts */}
+        <div className="xl:col-span-4 space-y-6">
           <div className="rounded-[2px] bg-surface border border-hairline p-5 space-y-3">
-            <div className="flex items-baseline justify-between border-b border-hairline pb-2.5">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Live Grounding Telemetry
-              </h2>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                SQLITE SNAPSHOT
-              </span>
+            <div className="border-b border-hairline pb-3">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Live Snapshot Context
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">Village Data Context</h2>
             </div>
-            <p className="text-xs text-ink-muted">
-              Verified operational parameters injected into every diagnostic prompt:
-            </p>
             <dl className="divide-y divide-hairline text-xs">
-              <div className="py-2 flex justify-between gap-2">
+              <div className="py-2.5 flex justify-between gap-2">
                 <dt className="text-ink-secondary">Population / Households</dt>
-                <dd className="font-mono text-ink tabular-nums">
+                <dd className="font-mono font-medium text-ink tabular-nums">
                   {waterResult.inputs.population.toLocaleString('en-IN')} /{' '}
                   {snapshot.village.totalHouseholds.toLocaleString('en-IN')}
                 </dd>
               </div>
-              <div className="py-2 flex justify-between gap-2">
-                <dt className="text-ink-secondary">Water Availability &amp; Tank</dt>
-                <dd className="font-mono text-blueprint tabular-nums">
+              <div className="py-2.5 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Water Availability &amp; ESR</dt>
+                <dd className="font-mono font-medium text-blueprint tabular-nums">
                   {waterResult.waterAvailabilityPct}% · ESR {kpis.waterStoragePct}%
                 </dd>
               </div>
-              <div className="py-2 flex justify-between gap-2">
+              <div className="py-2.5 flex justify-between gap-2">
                 <dt className="text-ink-secondary">Electricity &amp; Solar</dt>
-                <dd className="font-mono text-ok tabular-nums">
+                <dd className="font-mono font-medium text-arch-green tabular-nums">
                   {kpis.electricityAvailabilityPct}% ({kpis.energySupplyRatioPct}% solar)
                 </dd>
               </div>
-              <div className="py-2 flex justify-between gap-2">
+              <div className="py-2.5 flex justify-between gap-2">
                 <dt className="text-ink-secondary">Waste Diversion</dt>
-                <dd className="font-mono text-ink tabular-nums">
+                <dd className="font-mono font-medium text-ink tabular-nums">
                   {kpis.wasteDiversionPct}% ({kpis.wastePerformancePct}/100)
                 </dd>
               </div>
-              <div className="py-2 flex justify-between gap-2">
-                <dt className="text-ink-secondary">Critical Assets / Alerts</dt>
-                <dd className="font-mono text-signal tabular-nums">
+              <div className="py-2.5 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Critical Assets &amp; Alerts</dt>
+                <dd className="font-mono font-medium text-burgundy tabular-nums">
                   {kpis.criticalInfrastructureCount} assets · {kpis.openAlertsCount} alerts
                 </dd>
               </div>
-              <div className="py-2 flex justify-between gap-2">
-                <dt className="text-ink-secondary">BOQ vs Fiscal Budget</dt>
-                <dd className="font-mono text-ink tabular-nums">
+              <div className="py-2.5 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Planned / Allocated</dt>
+                <dd className="font-mono font-medium text-ink tabular-nums">
                   {formatInr(totalBudget)} / {formatInr(snapshot.village.allocatedBudgetInr)}
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-[2px] bg-surface border border-hairline p-5 space-y-2.5">
-            <div className="flex items-baseline justify-between border-b border-hairline pb-2">
-              <h2 className="font-display text-sm font-semibold text-ink">
-                Diagnostic Questions
+          <div className="rounded-[2px] bg-surface border border-hairline p-5 space-y-3">
+            <div className="border-b border-hairline pb-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Prepared Inquiries
+              </p>
+              <h2 className="font-display text-base font-semibold text-ink">
+                Suggested Planning Questions
               </h2>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                PRESETS
-              </span>
             </div>
-            <div className="space-y-2">
+            <div className="divide-y divide-hairline">
               {PRESET_PROMPTS.map((q, idx) => (
                 <button
                   key={q}
                   type="button"
                   disabled={loading}
                   onClick={() => submitPrompt(q)}
-                  className="w-full text-left rounded-[2px] bg-surface-alt border border-hairline hover:border-signal px-3 py-2.5 text-xs text-ink-secondary hover:text-ink transition-colors disabled:opacity-50 flex items-start gap-2"
+                  className="w-full text-left py-2.5 text-xs text-ink-secondary hover:text-burgundy transition-colors disabled:opacity-50 flex items-baseline gap-2.5"
                 >
-                  <span className="font-mono text-[10px] text-olive pt-0.5 shrink-0">
-                    {String(idx + 1).padStart(2, '0')}
+                  <span className="font-mono text-[10px] text-ink-muted shrink-0">
+                    0{idx + 1}.
                   </span>
                   <span>{q}</span>
                 </button>
@@ -239,34 +231,38 @@ export function AIAssistantView({
           </div>
         </div>
 
-        {/* Interactive Analyst Feed & Input */}
-        <div className="xl:col-span-8 rounded-[2px] bg-surface border border-hairline p-5 sm:p-6 flex flex-col justify-between min-h-[580px]">
-          <div className="space-y-5 overflow-y-auto max-h-[480px] pr-1">
+        {/* Right Column: Editorial Advisory Monograph Log */}
+        <div className="xl:col-span-8 rounded-[2px] bg-surface border border-hairline p-6 flex flex-col justify-between min-h-[480px] h-[calc(100vh-268px)] max-h-[590px]">
+          <div className="space-y-6 overflow-y-auto flex-1 pr-1">
             {snapshot.recommendations.length === 0 ? (
-              <div className="py-16 text-center space-y-2.5">
-                <Bot className="h-8 w-8 text-olive mx-auto" />
-                <p className="font-display text-sm font-semibold text-ink">
-                  Ready to analyze {snapshot.village.name}
+              <div className="py-14 text-center space-y-2.5 max-w-md mx-auto">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-burgundy">
+                  Advisory Ready
                 </p>
-                <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
-                  Select a diagnostic question on the left, click Generate AI Village Report, or ask
-                  about water storage, +15% population growth, electricity savings, or maintenance.
+                <p className="font-display text-xl font-semibold text-ink">
+                  Decision Support for {snapshot.village.name}
+                </p>
+                <p className="text-sm text-ink-muted leading-relaxed">
+                  Select a prepared planning inquiry, generate a village executive summary, or
+                  submit a custom engineering question below.
                 </p>
               </div>
             ) : (
               snapshot.recommendations.map((rec) => (
                 <article
                   key={rec.id}
-                  className="border-b border-hairline pb-5 last:border-b-0 space-y-2.5"
+                  className="border-b border-hairline pb-6 last:border-b-0 space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-signal">{rec.prompt}</span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                      {rec.engine === 'gemini' ? `GEMINI (${rec.modelName})` : rec.modelName} ·{' '}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-display text-base font-semibold text-ink leading-snug">
+                      {rec.prompt}
+                    </h3>
+                    <span className="font-mono text-[10.5px] uppercase text-ink-muted tabular-nums">
+                      {rec.engine === 'gemini' ? `AI (${rec.modelName})` : rec.modelName} ·{' '}
                       {rec.createdAt.slice(0, 16).replace('T', ' ')}
                     </span>
                   </div>
-                  <div className="rounded-[2px] bg-surface-alt border border-hairline p-4 text-sm text-ink whitespace-pre-line leading-relaxed">
+                  <div className="rounded-[2px] bg-stone/45 border border-hairline p-4 text-sm text-ink whitespace-pre-line leading-relaxed">
                     {rec.response}
                   </div>
                 </article>
@@ -282,7 +278,7 @@ export function AIAssistantView({
             className="mt-5 pt-4 border-t border-hairline flex flex-col sm:flex-row gap-2.5"
           >
             <label htmlFor="ai-prompt-input" className="sr-only">
-              Ask the AI Village Assistant
+              Ask the Village Planning Assistant
             </label>
             <input
               id="ai-prompt-input"
@@ -291,14 +287,14 @@ export function AIAssistantView({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={loading}
-              className="flex-1 rounded-[2px] bg-surface-alt border border-hairline px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-signal focus:outline-none"
+              className="flex-1 rounded-[2px] bg-stone/40 border border-hairline px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !prompt.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2.5 text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover text-surface px-5 py-2.5 text-xs font-medium disabled:opacity-50 transition-colors whitespace-nowrap"
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-3.5 w-3.5" />
               {loading ? 'Analyzing...' : 'Analyze'}
             </button>
           </form>

@@ -240,10 +240,10 @@ export function WaterSimulatorView({
     result.stressCategory === 'Critical Deficit'
       ? 'text-critical'
       : result.stressCategory === 'Stressed'
-        ? 'text-signal'
+        ? 'text-warning'
         : result.stressCategory === 'Watch'
           ? 'text-blueprint'
-          : 'text-ok';
+          : 'text-arch-green';
 
   const activeSim = snapshot.activeWaterSimulation;
   const grossKl = (simInput.availableSupplyLpd / 1000).toFixed(0);
@@ -253,55 +253,55 @@ export function WaterSimulatorView({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
-            HYDRAULIC INSTRUMENTATION · REAL-TIME BACKEND SYNC (SSE)
+      <section className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between border-b border-hairline pb-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Hydrological Systems · ESR &amp; Distribution Network
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
-            Water Management Station
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+            Water Management
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-            Monitor elevated storage reserves, hydraulic flow balance, distribution leakage, and
-            ward-level delivery while broadcasting live stress runs across the 3D Twin.
+          <p className="mt-1 max-w-xl text-sm text-ink-secondary">
+            Monitor overhead tank storage, daily water supply and demand, leakage losses, and ward
+            water availability.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
           <button
             type="button"
             data-testid="btn-run-water-shortage"
             onClick={handleRunShortageSimulation}
             disabled={runningSim}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-critical px-3.5 py-2 text-xs font-mono font-semibold text-warmwhite hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-burgundy hover:bg-burgundy-hover px-3.5 py-2 text-xs font-medium text-surface disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
-            {runningSim ? 'Running...' : 'Run Water Shortage Simulation'}
+            {runningSim ? 'Running...' : 'Simulate Water Shortage'}
           </button>
           <button
             type="button"
             data-testid="btn-run-current-sim"
             onClick={handleRunCustomSimulation}
             disabled={runningSim}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-3.5 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-ink hover:bg-ink-secondary px-3.5 py-2 text-xs font-medium text-surface disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             <Play className="h-3.5 w-3.5" />
-            Broadcast Sliders
+            Run Simulation
           </button>
           <button
             type="button"
             onClick={resetToVillage}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:border-hairline-strong px-3 py-2 text-xs font-mono text-ink transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:bg-stone px-3 py-2 text-xs font-medium text-ink transition-colors whitespace-nowrap"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-olive" /> Reset
+            <RotateCcw className="h-3.5 w-3.5 text-ink-muted" /> Reset
           </button>
           <button
             type="button"
             onClick={handleApplyBaseline}
             disabled={applying}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-blueprint-fill/15 border border-blueprint-fill/50 px-3 py-2 text-xs font-mono font-semibold text-blueprint hover:bg-blueprint-fill/25 disabled:opacity-60 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-arch-green/50 px-3 py-2 text-xs font-medium text-arch-green hover:bg-arch-green/8 disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {applying ? 'Applying...' : 'Commit Baseline'}
+            {applying ? 'Applying...' : 'Save as Baseline'}
           </button>
         </div>
       </section>
@@ -311,13 +311,15 @@ export function WaterSimulatorView({
         return (
           <div
             data-testid="active-water-sim-banner"
-            className="rounded-[2px] bg-critical/10 border border-critical px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            className="rounded-[2px] bg-burgundy/8 border border-burgundy/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
           >
             <div className="text-xs text-ink">
-              <span className="font-mono font-semibold text-critical mr-2">SIMULATED STATE ACTIVE</span>
-              <span className="font-mono">
-                {activeSim.label}: {simOut.waterAvailabilityPct}% availability ·{' '}
-                {(simOut.dailyShortageLpd / 1000).toFixed(1)} kL/d deficit
+              <span className="font-mono uppercase text-[11px] font-semibold text-burgundy mr-2">
+                Active Simulation
+              </span>
+              <span className="tabular-nums">
+                {activeSim.label} — {simOut.waterAvailabilityPct}% availability ·{' '}
+                {(simOut.dailyShortageLpd / 1000).toFixed(1)} kL/day shortfall
               </span>
             </div>
             <button
@@ -325,7 +327,7 @@ export function WaterSimulatorView({
               data-testid="btn-clear-sim"
               onClick={handleClearSimulation}
               disabled={runningSim}
-              className="inline-flex items-center gap-1 rounded-[2px] bg-surface border border-critical px-3 py-1 text-xs font-mono font-medium text-critical hover:bg-critical/15 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 rounded-[2px] bg-surface border border-burgundy/50 px-3 py-1.5 text-xs font-medium text-burgundy hover:bg-burgundy/10 whitespace-nowrap shrink-0"
             >
               <X className="h-3.5 w-3.5" /> Clear Simulation
             </button>
@@ -334,28 +336,28 @@ export function WaterSimulatorView({
       })()}
 
       {feedback && (
-        <div className="rounded-[2px] bg-ok/10 border border-ok/40 px-4 py-2.5 text-xs font-mono text-ok">
+        <div className="rounded-[2px] bg-arch-green/10 border border-arch-green/35 px-4 py-2.5 text-xs font-medium text-arch-green">
           {feedback}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-[2px] bg-critical/10 border border-critical/50 px-4 py-2.5 text-xs font-mono text-critical">
+        <div className="rounded-[2px] bg-critical/8 border border-critical/40 px-4 py-2.5 text-xs font-medium text-critical">
           {errorMsg}
         </div>
       )}
 
-      {/* Hydraulic Flow Schematic Instrument */}
-      <section className="rounded-[2px] bg-surface border border-hairline p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-4 border-b border-hairline">
+      {/* Architectural Water Supply Flow Schematic */}
+      <section className="rounded-[2px] bg-surface border border-hairline p-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 pb-3.5 mb-5 border-b border-hairline">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-olive">
-              HYDRAULIC MASS BALANCE SCHEMATIC
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Schematic 01 — Hydraulic Balance
             </p>
-            <h2 className="font-display text-base font-bold text-ink">
-              Source Extraction → ESR Distribution → Leakage &amp; Ward Delivery
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Water Supply &amp; Distribution Flow
             </h2>
           </div>
-          <span className={`font-mono text-xs font-semibold ${statusTone}`}>
+          <span className={`font-mono text-xs font-semibold tabular-nums ${statusTone}`}>
             {result.stressCategory.toUpperCase()} · {result.waterAvailabilityPct}% COVERAGE
           </span>
         </div>
@@ -365,84 +367,96 @@ export function WaterSimulatorView({
             viewBox="0 0 920 156"
             className="w-full min-w-[680px] h-auto"
             role="img"
-            aria-label="Village water supply hydraulic flow diagram"
+            aria-label="Village water supply flow diagram"
           >
-            {/* Connecting pipes */}
-            <line x1="175" y1="62" x2="255" y2="62" stroke={chartPalette.blueprint} strokeWidth="3" />
-            <line x1="445" y1="62" x2="535" y2="62" stroke={chartPalette.blueprint} strokeWidth="3" />
-            <line x1="725" y1="62" x2="775" y2="62" stroke={chartPalette.olive} strokeWidth="3" />
-            {/* Leakage branch down */}
+            <line x1="175" y1="62" x2="255" y2="62" stroke={chartPalette.blueprint} strokeWidth="2" />
+            <line x1="445" y1="62" x2="535" y2="62" stroke={chartPalette.blueprint} strokeWidth="2" />
+            <line x1="725" y1="62" x2="775" y2="62" stroke={chartPalette.archGreen} strokeWidth="2" />
             <path
               d="M 490 62 L 490 124 L 535 124"
               fill="none"
-              stroke={chartPalette.signal}
-              strokeWidth="2.5"
+              stroke={chartPalette.burgundy}
+              strokeWidth="1.75"
               strokeDasharray="5 4"
             />
 
-            {/* Node 1: Gross Extraction */}
-            <rect x="8" y="22" width="167" height="80" fill="none" stroke={chartPalette.tooltipBorder} strokeWidth="1.2" />
-            <text x="20" y="42" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              01 GROSS SUPPLY
+            {/* Node 1: Gross Supply */}
+            <rect x="8" y="22" width="167" height="80" rx="2" fill="#E7E2D8" stroke="#BDB5A8" strokeWidth="1" />
+            <text x="20" y="42" fill="#77736D" fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+              GROSS SUPPLY
             </text>
-            <text x="20" y="68" fill={chartPalette.tooltipText} fontSize="19" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
+            <text x="20" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
               {grossKl} kL/d
             </text>
-            <text x="20" y="88" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+            <text x="20" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
               {snapshot.waterResources.length} Active Sources
             </text>
 
-            {/* Node 2: Treatment + ESR Tank */}
-            <rect x="255" y="22" width="190" height="80" fill="none" stroke={chartPalette.blueprint} strokeWidth="1.5" />
-            <text x="267" y="42" fill={chartPalette.blueprint} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              02 TREATMENT + ESR
+            {/* Node 2: Treatment + Tank */}
+            <rect x="255" y="22" width="190" height="80" rx="2" fill="#FAF9F5" stroke={chartPalette.blueprint} strokeWidth="1.3" />
+            <text x="267" y="42" fill={chartPalette.blueprint} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+              TREATMENT &amp; ESR TANK
             </text>
-            <text x="267" y="68" fill={chartPalette.tooltipText} fontSize="19" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
-              {storageStats.storageFillPct}% FILL
+            <text x="267" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
+              {storageStats.storageFillPct}% Full
             </text>
-            <text x="267" y="88" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              {(storageStats.currentStorageLiters / 1000).toFixed(0)}/{(storageStats.capacityLiters / 1000).toFixed(0)} kL · {storageStats.reserveHours}h cover
+            <text x="267" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+              {(storageStats.currentStorageLiters / 1000).toFixed(0)}/{(storageStats.capacityLiters / 1000).toFixed(0)} kL · {storageStats.reserveHours}h
             </text>
 
             {/* Node 3: Effective Delivery */}
-            <rect x="535" y="22" width="190" height="80" fill="none" stroke={chartPalette.olive} strokeWidth="1.5" />
-            <text x="547" y="42" fill={chartPalette.olive} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              03 EFFECTIVE DELIVERY
+            <rect x="535" y="22" width="190" height="80" rx="2" fill="#FAF9F5" stroke={chartPalette.archGreen} strokeWidth="1.3" />
+            <text x="547" y="42" fill={chartPalette.archGreen} fontSize="10" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+              EFFECTIVE DELIVERY
             </text>
-            <text x="547" y="68" fill={chartPalette.tooltipText} fontSize="19" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
+            <text x="547" y="68" fill="#282725" fontSize="19" fontWeight="600" fontFamily="Playfair Display, Georgia, serif">
               {effKl} kL/d
             </text>
-            <text x="547" y="88" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              vs {demandKl} kL/d Demand
+            <text x="547" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+              vs {demandKl} kL/d demand
             </text>
 
-            {/* Node 4: 4 Wards */}
-            <rect x="775" y="22" width="136" height="80" fill="none" stroke={chartPalette.tooltipBorder} strokeWidth="1.2" />
-            <text x="786" y="42" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              04 WARDS
+            {/* Node 4: Village Wards */}
+            <rect x="775" y="22" width="136" height="80" rx="2" fill="#E7E2D8" stroke="#BDB5A8" strokeWidth="1" />
+            <text x="786" y="42" fill="#77736D" fontSize="10" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+              VILLAGE WARDS
             </text>
-            <text x="786" y="68" fill={result.dailyShortageLpd > 0 ? chartPalette.critical : chartPalette.ok} fontSize="18" fontWeight="700" fontFamily="IBM Plex Mono, monospace">
-              {result.dailyShortageLpd > 0 ? `-${(result.dailyShortageLpd / 1000).toFixed(1)} kL` : 'NOMINAL'}
+            <text
+              x="786"
+              y="68"
+              fill={result.dailyShortageLpd > 0 ? chartPalette.critical : chartPalette.archGreen}
+              fontSize="17"
+              fontWeight="600"
+              fontFamily="Playfair Display, Georgia, serif"
+            >
+              {result.dailyShortageLpd > 0 ? `-${(result.dailyShortageLpd / 1000).toFixed(1)} kL` : 'Balanced'}
             </text>
-            <text x="786" y="88" fill={chartPalette.axisText} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-              {simInput.population.toLocaleString('en-IN')} pop
+            <text x="786" y="88" fill="#53504B" fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+              {simInput.population.toLocaleString('en-IN')} pop.
             </text>
 
-            {/* Branch: NRW Leakage Loss */}
-            <rect x="535" y="108" width="215" height="38" fill="none" stroke={chartPalette.signal} strokeWidth="1.2" strokeDasharray="4 3" />
-            <text x="547" y="131" fill={chartPalette.signal} fontSize="11" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
-              NRW LEAKAGE: {lossKl} kL/d ({simInput.distributionLossPct.toFixed(1)}%)
+            {/* Branch: Leakage Loss */}
+            <rect x="535" y="108" width="248" height="36" rx="2" fill="#FAF9F5" stroke={chartPalette.burgundy} strokeWidth="1.1" strokeDasharray="4 3" />
+            <text x="548" y="130" fill={chartPalette.burgundy} fontSize="10.5" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
+              LOSS: {lossKl} kL/d ({simInput.distributionLossPct.toFixed(1)}%)
             </text>
           </svg>
         </div>
       </section>
 
-      {/* Main Split: Calibration Sliders + Forecast Chart */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      {/* Main Split: Controls + Forecast Chart */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 className="font-display text-base font-bold text-ink">Hydrological Controls</h2>
-            <Sliders className="h-4 w-4 text-olive" aria-hidden="true" />
+          <div className="flex items-center justify-between border-b border-hairline pb-3.5">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Model Inputs
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Water Supply Parameters
+              </h2>
+            </div>
+            <Sliders className="h-4 w-4 text-blueprint" aria-hidden="true" />
           </div>
 
           <div className="space-y-4">
@@ -472,7 +486,7 @@ export function WaterSimulatorView({
             <div>
               <div className="flex justify-between text-xs mb-1.5">
                 <label htmlFor="sim-lpcd" className="text-ink-secondary font-medium">
-                  Per-Capita Consumption (LPCD)
+                  Per-Person Daily Use (LPCD)
                 </label>
                 <span className="font-mono font-semibold text-blueprint tabular-nums">
                   {simInput.consumptionPerPersonLpd} L/day
@@ -526,7 +540,7 @@ export function WaterSimulatorView({
                 <label htmlFor="sim-loss" className="text-ink-secondary font-medium">
                   Distribution &amp; Leakage Loss (%)
                 </label>
-                <span className="font-mono font-semibold text-signal tabular-nums">
+                <span className="font-mono font-semibold text-burgundy tabular-nums">
                   {simInput.distributionLossPct.toFixed(1)}%
                 </span>
               </div>
@@ -574,93 +588,116 @@ export function WaterSimulatorView({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-hairline space-y-2">
-            <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-              Deterministic Equations
+          <div className="pt-4 border-t border-hairline space-y-1.5">
+            <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] font-semibold text-ink">
+              Water Balance Equation
             </h3>
-            <div className="space-y-1 font-mono text-[11px] text-ink-muted leading-relaxed">
+            <div className="space-y-1 font-mono text-[11px] text-ink-muted leading-relaxed tabular-nums">
               <p>
-                Demand = {result.inputs.population.toLocaleString('en-IN')} ×{' '}
-                {result.inputs.consumptionPerPersonLpd} ={' '}
+                Demand: {result.inputs.population.toLocaleString('en-IN')} ×{' '}
+                {result.inputs.consumptionPerPersonLpd} L ={' '}
                 <span className="text-ink font-medium">
                   {result.netDailyDemandLpd.toLocaleString('en-IN')} L/d
                 </span>
               </p>
               <p>
-                Effective = {result.inputs.availableSupplyLpd.toLocaleString('en-IN')} ×{' '}
+                Supply: {result.inputs.availableSupplyLpd.toLocaleString('en-IN')} ×{' '}
                 {(1 - result.inputs.distributionLossPct / 100).toFixed(3)} ={' '}
                 <span className="text-ink font-medium">
                   {result.effectiveSupplyLpd.toLocaleString('en-IN')} L/d
                 </span>
               </p>
               <p>
-                Availability ={' '}
+                Coverage:{' '}
                 <span className="text-blueprint font-semibold">{result.waterAvailabilityPct}%</span>
               </p>
             </div>
           </div>
         </div>
 
-        <div className="xl:col-span-7 space-y-5">
-          {/* Ruled 4-Cell Summary Strip */}
-          <div className="rounded-[2px] border border-hairline bg-hairline grid grid-cols-2 sm:grid-cols-4 gap-px">
+        <div className="xl:col-span-7 space-y-6">
+          {/* Hairline-ruled 4-cell Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border border-hairline rounded-[2px]">
             <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Daily Demand</p>
-              <p className="mt-1.5 font-mono text-xl font-semibold text-ink tabular-nums">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Daily Demand
+              </p>
+              <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular-nums">
                 {demandKl} kL
               </p>
-              <p className="mt-1 font-mono text-[10px] text-ink-muted">
+              <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
                 Gross {(result.grossRequiredSupplyLpd / 1000).toFixed(1)} kL
               </p>
             </div>
             <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Daily Shortage</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Daily Shortage
+              </p>
               <p
-                className={`mt-1.5 font-mono text-xl font-semibold tabular-nums ${
-                  result.dailyShortageLpd > 0 ? 'text-critical' : 'text-ok'
+                className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${
+                  result.dailyShortageLpd > 0 ? 'text-critical' : 'text-arch-green'
                 }`}
               >
                 {result.dailyShortageLpd > 0
                   ? `${(result.dailyShortageLpd / 1000).toFixed(1)} kL`
                   : '0.0 kL'}
               </p>
-              <p className="mt-1 font-mono text-[10px] text-ink-muted">
+              <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
                 {result.dailySurplusLpd > 0
                   ? `Surplus ${(result.dailySurplusLpd / 1000).toFixed(1)} kL`
                   : `Loss ${lossKl} kL`}
               </p>
             </div>
             <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Availability</p>
-              <p className={`mt-1.5 font-mono text-xl font-semibold tabular-nums ${statusTone}`}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                Availability
+              </p>
+              <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${statusTone}`}>
                 {result.waterAvailabilityPct}%
               </p>
-              <p className="mt-1 font-mono text-[10px] text-ink-muted">{result.stressCategory}</p>
+              <p className="mt-1 text-xs text-ink-muted">{result.stressCategory}</p>
             </div>
             <div className="bg-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">20-Yr Need</p>
-              <p className="mt-1.5 font-mono text-xl font-semibold text-blueprint tabular-nums">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                20-Year Need
+              </p>
+              <p className="mt-1.5 font-display text-2xl font-semibold text-blueprint tabular-nums">
                 {(result.forecasts[3].requiredGrossLpd / 1000).toFixed(1)} kL
               </p>
-              <p className="mt-1 font-mono text-[10px] text-ink-muted">
+              <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
                 Pop {result.forecasts[3].projectedPopulation.toLocaleString('en-IN')}
               </p>
             </div>
           </div>
 
           <div className="rounded-[2px] bg-surface border border-hairline p-6">
-            <h2 className="font-display text-base font-bold text-ink mb-1">
-              Future Water Requirement Trajectory (kL/day)
-            </h2>
-            <p className="text-xs text-ink-muted mb-4">
-              Net household demand &amp; gross extraction required vs. fixed effective supply
-            </p>
+            <div className="border-b border-hairline pb-3.5 mb-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Fig. 01 — Multi-Decade Forecast
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Future Water Requirement Trajectory (kL/day)
+              </h2>
+            </div>
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
-                  <XAxis dataKey="label" stroke={chartPalette.axisText} fontSize={11} />
-                  <YAxis stroke={chartPalette.axisText} fontSize={11} unit=" kL" />
+                <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 3" stroke={chartPalette.grid} vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    stroke={chartPalette.axisText}
+                    fontSize={11}
+                    tickLine={false}
+                    style={{ fontFamily: 'IBM Plex Mono, monospace' }}
+                  />
+                  <YAxis
+                    stroke={chartPalette.axisText}
+                    fontSize={11}
+                    width={58}
+                    tickFormatter={(v) => `${v} kL`}
+                    tickLine={false}
+                    style={{ fontFamily: 'IBM Plex Mono, monospace' }}
+                  />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: chartPalette.tooltipBg,
@@ -668,29 +705,30 @@ export function WaterSimulatorView({
                       borderRadius: '2px',
                       fontSize: '12px',
                       color: chartPalette.tooltipText,
+                      boxShadow: 'none',
                     }}
                   />
                   <Bar
                     dataKey="netDemandKl"
                     name="Net Demand (kL/d)"
                     fill={chartPalette.blueprint}
-                    radius={[2, 2, 0, 0]}
-                    barSize={24}
+                    radius={[1, 1, 0, 0]}
+                    barSize={22}
                   />
                   <Bar
                     dataKey="grossRequiredKl"
                     name="Gross Required incl. Loss (kL/d)"
-                    fill={chartPalette.olive}
-                    radius={[2, 2, 0, 0]}
-                    barSize={24}
+                    fill={chartPalette.archGreen}
+                    radius={[1, 1, 0, 0]}
+                    barSize={22}
                   />
                   <Line
                     type="monotone"
                     dataKey="effectiveSupplyKl"
-                    name="Current Effective Supply (kL/d)"
-                    stroke={chartPalette.signal}
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: chartPalette.signal }}
+                    name="Effective Supply (kL/d)"
+                    stroke={chartPalette.burgundy}
+                    strokeWidth={2}
+                    dot={{ r: 3.5, fill: chartPalette.burgundy }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -698,14 +736,16 @@ export function WaterSimulatorView({
           </div>
 
           <div className="rounded-[2px] bg-surface border border-hairline p-5">
-            <h2 className="font-display text-sm font-bold text-ink mb-3 flex items-center gap-2 uppercase tracking-wide">
+            <h2 className="font-display text-base font-semibold text-ink mb-3 flex items-center gap-2">
               <Droplets className="h-4 w-4 text-blueprint" />
-              Calculated Engineering Recommendations
+              Water Planning Recommendations
             </h2>
             <ul className="space-y-2 text-xs text-ink-secondary">
               {result.recommendations.map((rec, idx) => (
                 <li key={idx} className="leading-relaxed">
-                  <span className="font-mono font-semibold text-signal mr-2">0{idx + 1}.</span>
+                  <span className="font-mono font-semibold text-burgundy mr-2">
+                    0{idx + 1}.
+                  </span>
                   {rec}
                 </li>
               ))}
@@ -714,25 +754,25 @@ export function WaterSimulatorView({
         </div>
       </section>
 
-      {/* Graduated Vertical ESR Tank Gauge + Ward Table */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      {/* Overhead Tank Storage + Ward Availability Table */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3">
+            <div className="flex items-end justify-between gap-3 border-b border-hairline pb-3.5">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                  OVERHEAD RESERVOIR GAUGE
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                  ESR Telemetry
                 </p>
-                <h2 className="font-display text-base font-bold text-ink">
-                  Elevated Water Tank Storage (ESR)
+                <h2 className="font-display text-lg font-semibold text-ink">
+                  Overhead Water Tank Storage
                 </h2>
               </div>
               <span
-                className={`font-mono text-sm font-bold tabular-nums ${
+                className={`font-mono text-sm font-semibold tabular-nums ${
                   storageStats.storageFillPct < 35
                     ? 'text-critical'
                     : storageStats.storageFillPct < 55
-                      ? 'text-signal'
+                      ? 'text-warning'
                       : 'text-blueprint'
                 }`}
               >
@@ -740,30 +780,28 @@ export function WaterSimulatorView({
               </span>
             </div>
 
-            {/* Calibrated Vertical Tank Instrument + Telemetry Specs */}
             <div className="grid grid-cols-12 gap-4 items-center">
               <div className="col-span-5 flex items-center justify-center">
                 <div className="flex items-stretch gap-2 h-44">
-                  <div className="flex flex-col justify-between font-mono text-[9px] text-ink-muted text-right py-0.5">
+                  <div className="flex flex-col justify-between font-mono text-[10px] text-ink-muted text-right py-0.5 tabular-nums">
                     <span>100%</span>
                     <span>75%</span>
-                    <span className="text-signal">50%</span>
+                    <span className="text-warning font-medium">50%</span>
                     <span>25%</span>
                     <span>0%</span>
                   </div>
-                  <div className="relative w-20 border border-hairline-strong bg-surface-alt overflow-hidden flex flex-col justify-end">
-                    {/* 50% Alert Datum Line */}
+                  <div className="relative w-20 rounded-[2px] border border-hairline-strong bg-stone overflow-hidden flex flex-col justify-end">
                     <div
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-1/2 border-t border-dashed border-signal-fill z-10"
+                      className="absolute inset-x-0 bottom-1/2 border-t border-dashed border-warning z-10"
                     />
                     <div
                       className={`w-full transition-all duration-300 ${
                         storageStats.storageFillPct < 35
-                          ? 'bg-critical/80'
+                          ? 'bg-critical/85'
                           : storageStats.storageFillPct < 55
-                            ? 'bg-signal-fill/80'
-                            : 'bg-blueprint-fill/85'
+                            ? 'bg-warning/85'
+                            : 'bg-blueprint/85'
                       }`}
                       style={{ height: `${Math.min(100, storageStats.storageFillPct)}%` }}
                     />
@@ -771,22 +809,22 @@ export function WaterSimulatorView({
                 </div>
               </div>
 
-              <div className="col-span-7 space-y-2.5 text-xs">
-                <div className="border border-hairline bg-surface-alt p-2.5">
+              <div className="col-span-7 grid grid-cols-1 gap-px bg-hairline border border-hairline text-xs">
+                <div className="bg-surface p-2.5">
                   <p className="font-mono text-[10px] uppercase text-ink-muted">Current Volume</p>
-                  <p className="mt-0.5 font-mono text-base font-semibold text-ink tabular-nums">
+                  <p className="mt-0.5 font-display text-lg font-semibold text-ink tabular-nums">
                     {(storageStats.currentStorageLiters / 1000).toFixed(1)} kL
                   </p>
                 </div>
-                <div className="border border-hairline bg-surface-alt p-2.5">
+                <div className="bg-surface p-2.5">
                   <p className="font-mono text-[10px] uppercase text-ink-muted">Tank Capacity</p>
-                  <p className="mt-0.5 font-mono text-base font-semibold text-blueprint tabular-nums">
+                  <p className="mt-0.5 font-display text-lg font-semibold text-blueprint tabular-nums">
                     {(storageStats.capacityLiters / 1000).toFixed(0)} kL
                   </p>
                 </div>
-                <div className="border border-hairline bg-surface-alt p-2.5">
-                  <p className="font-mono text-[10px] uppercase text-ink-muted">Reserve Autonomy</p>
-                  <p className="mt-0.5 font-mono text-base font-semibold text-ok tabular-nums">
+                <div className="bg-surface p-2.5">
+                  <p className="font-mono text-[10px] uppercase text-ink-muted">Reserve Duration</p>
+                  <p className="mt-0.5 font-display text-lg font-semibold text-arch-green tabular-nums">
                     {storageStats.reserveHours} hrs
                   </p>
                 </div>
@@ -796,7 +834,7 @@ export function WaterSimulatorView({
             <div>
               <div className="flex justify-between text-xs mb-1.5">
                 <label htmlFor="sim-tank-level" className="text-ink-secondary font-medium">
-                  Simulate Current ESR Volume (L)
+                  Adjust Current Tank Level (L)
                 </label>
                 <span className="font-mono font-semibold text-blueprint tabular-nums">
                   {storageLiters.toLocaleString('en-IN')} L
@@ -812,9 +850,10 @@ export function WaterSimulatorView({
                 onChange={(e) => setStorageLiters(Number(e.target.value))}
                 className="w-full"
               />
-              <p className="mt-1.5 font-mono text-[11px] text-ink-muted">
-                Avg delivery: <span className="text-ink">{storageStats.litersPerHouseholdDay} L/HH/d</span> ·{' '}
-                {storageStats.isLowStorage ? 'Low Reserve Alert (<50%)' : 'Healthy Margin'}
+              <p className="mt-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
+                Avg delivery:{' '}
+                <span className="text-ink font-medium">{storageStats.litersPerHouseholdDay} L/home/d</span>{' '}
+                · {storageStats.isLowStorage ? 'LOW RESERVE (<50%)' : 'HEALTHY RESERVE'}
               </p>
             </div>
           </div>
@@ -823,36 +862,36 @@ export function WaterSimulatorView({
             type="button"
             onClick={handleSaveStorage}
             disabled={savingStorage}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-ink hover:bg-ink-secondary text-surface px-4 py-2 text-xs font-medium disabled:opacity-60 transition-colors"
           >
             <Save className="h-3.5 w-3.5" />
-            {savingStorage ? 'Syncing Tank Telemetry...' : 'Save Tank Level to SQLite'}
+            {savingStorage ? 'Saving Tank Level...' : 'Save Tank Level'}
           </button>
         </div>
 
         <div className="xl:col-span-7 rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
-          <div className="flex items-center justify-between border-b border-hairline pb-3 mb-4">
+          <div className="flex items-end justify-between border-b border-hairline pb-3.5 mb-4">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
-                DISTRIBUTION LEDGER
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Ward Distribution Schedule
               </p>
-              <h2 className="font-display text-base font-bold text-ink">
+              <h2 className="font-display text-lg font-semibold text-ink">
                 Household Water Availability by Ward
               </h2>
             </div>
-            <span className="font-mono text-xs text-ink-muted tabular-nums">
-              {wardBreakdown.length} wards tracked
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              {wardBreakdown.length} WARDS
             </span>
           </div>
 
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
-                <th className="py-2.5 pr-3 font-medium">Ward / Cluster</th>
-                <th className="py-2.5 px-2.5 font-medium text-right">Homes</th>
+              <tr className="border-b border-hairline font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
+                <th className="py-2.5 pr-3 font-medium">Ward</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">Households</th>
                 <th className="py-2.5 px-2.5 font-medium text-right">Piped %</th>
-                <th className="py-2.5 px-2.5 font-medium text-right">L/HH/d</th>
-                <th className="py-2.5 px-2.5 font-medium text-right">Deficit</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">L/Home/Day</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">Shortfall</th>
                 <th className="py-2.5 pl-2.5 font-medium text-right">Status</th>
               </tr>
             </thead>
@@ -864,17 +903,17 @@ export function WaterSimulatorView({
                     ? Math.round((w.estimatedSupplyLpd / w.estimatedDailyDemandLpd) * 100)
                     : 100;
                 return (
-                  <tr key={w.wardName} className="hover:bg-surface-alt">
+                  <tr key={w.wardName} className="hover:bg-stone/40">
                     <td className="py-3 pr-3">
-                      <p className="font-semibold text-ink">{w.wardName}</p>
-                      <p className="font-mono text-[10px] text-ink-muted">
+                      <p className="font-medium text-ink">{w.wardName}</p>
+                      <p className="font-mono text-[11px] text-ink-muted tabular-nums">
                         {w.pipedWaterConnected.toLocaleString('en-IN')} piped · {metPct}% met
                       </p>
                     </td>
                     <td className="py-3 px-2.5 text-right font-mono tabular-nums text-ink-secondary">
                       {w.householdCount.toLocaleString('en-IN')}
                     </td>
-                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-blueprint">
+                    <td className="py-3 px-2.5 text-right font-mono tabular-nums font-medium text-blueprint">
                       {w.pipedCoveragePct}%
                     </td>
                     <td className="py-3 px-2.5 text-right font-mono tabular-nums text-ink">
@@ -883,14 +922,14 @@ export function WaterSimulatorView({
                     <td className="py-3 px-2.5 text-right font-mono tabular-nums text-critical">
                       {deficitLpd > 0 ? `${(deficitLpd / 1000).toFixed(1)} kL` : '0.0 kL'}
                     </td>
-                    <td className="py-3 pl-2.5 text-right font-mono font-semibold">
+                    <td className="py-3 pl-2.5 text-right font-semibold">
                       <span
                         className={
                           w.shortageRisk === 'Deficit'
                             ? 'text-critical'
                             : w.shortageRisk === 'Watch'
-                              ? 'text-signal'
-                              : 'text-ok'
+                              ? 'text-warning'
+                              : 'text-arch-green'
                         }
                       >
                         {w.shortageRisk}
@@ -905,31 +944,34 @@ export function WaterSimulatorView({
       </section>
 
       {/* Save Scenario + Saved Scenarios Table */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <form
           onSubmit={handleSave}
           className="xl:col-span-4 rounded-[2px] bg-surface border border-hairline p-6 space-y-4"
         >
-          <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3">
-            Save Simulation Scenario
-          </h2>
+          <div className="border-b border-hairline pb-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+              Archive Run
+            </p>
+            <h2 className="font-display text-lg font-semibold text-ink">Save Water Scenario</h2>
+          </div>
           <div>
-            <label htmlFor="scen-name" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
+            <label htmlFor="scen-name" className="block text-xs font-medium text-ink-secondary mb-1">
               Scenario Name
             </label>
             <input
               id="scen-name"
               type="text"
               required
-              placeholder="e.g., Phase 2 Leakage + Check Dam"
+              placeholder="e.g., Phase 2 Leakage Repair & Check Dam"
               value={scenarioName}
               onChange={(e) => setScenarioName(e.target.value)}
-              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
+              className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-ink focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="scen-capex" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
-              Estimated CAPEX (INR)
+            <label htmlFor="scen-capex" className="block text-xs font-medium text-ink-secondary mb-1">
+              Estimated Cost (INR)
             </label>
             <input
               id="scen-capex"
@@ -938,58 +980,61 @@ export function WaterSimulatorView({
               step={50000}
               value={scenarioCapex}
               onChange={(e) => setScenarioCapex(e.target.value)}
-              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm font-mono text-ink focus:border-signal-fill focus:outline-none"
+              className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm font-mono tabular-nums text-ink focus:border-ink focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="scen-desc" className="block font-mono text-[11px] uppercase text-ink-muted mb-1">
-              Intervention Notes
+            <label htmlFor="scen-desc" className="block text-xs font-medium text-ink-secondary mb-1">
+              Notes
             </label>
             <textarea
               id="scen-desc"
               rows={2}
-              placeholder="Describe supply additions or loss reduction works..."
+              placeholder="Describe supply improvements or leakage repairs..."
               value={scenarioDesc}
               onChange={(e) => setScenarioDesc(e.target.value)}
-              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
+              className="w-full rounded-[2px] bg-stone/40 border border-hairline px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-ink focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={saving}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-signal-fill px-4 py-2 text-xs font-mono font-semibold text-forest hover:opacity-90 disabled:opacity-60 transition-opacity"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-burgundy hover:bg-burgundy-hover px-4 py-2 text-xs font-medium text-surface disabled:opacity-60 transition-colors"
           >
             <Save className="h-3.5 w-3.5" />
-            {saving ? 'Saving...' : 'Save Scenario to SQLite'}
+            {saving ? 'Saving...' : 'Save Scenario'}
           </button>
         </form>
 
         <div className="xl:col-span-8 rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
-          <div className="flex items-center justify-between border-b border-hairline pb-3 mb-4">
-            <h2 className="font-display text-base font-bold text-ink">
-              Saved Water Scenarios
-            </h2>
-            <span className="text-xs text-ink-muted font-mono tabular-nums">
-              {snapshot.scenarios.length} stored
+          <div className="flex items-end justify-between border-b border-hairline pb-3.5 mb-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+                Persisted Ledger
+              </p>
+              <h2 className="font-display text-lg font-semibold text-ink">Saved Water Scenarios</h2>
+            </div>
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              {snapshot.scenarios.length} SAVED
             </span>
           </div>
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
+              <tr className="border-b border-hairline font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted">
                 <th className="py-2.5 pr-4 font-medium">Scenario</th>
                 <th className="py-2.5 px-3 font-medium text-right">Supply</th>
                 <th className="py-2.5 px-3 font-medium text-right">Loss</th>
-                <th className="py-2.5 px-3 font-medium text-right">Shortage</th>
+                <th className="py-2.5 px-3 font-medium text-right">Shortfall</th>
                 <th className="py-2.5 px-3 font-medium text-right">Avail.</th>
-                <th className="py-2.5 px-3 font-medium text-right">Est. CAPEX</th>
+                <th className="py-2.5 px-3 font-medium text-right">Est. Cost</th>
                 <th className="py-2.5 pl-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
               {snapshot.scenarios.map((s) => (
-                <tr key={s.id} className="hover:bg-surface-alt">
+                <tr key={s.id} className="hover:bg-stone/40">
                   <td className="py-3 pr-4">
-                    <p className="font-semibold text-ink">{s.name}</p>
+                    <p className="font-medium text-ink">{s.name}</p>
                     <p className="text-xs text-ink-muted line-clamp-1">{s.description}</p>
                   </td>
                   <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink-secondary">
@@ -1022,7 +1067,7 @@ export function WaterSimulatorView({
                             annualGrowthRatePct: s.annualGrowthRatePct,
                           })
                         }
-                        className="font-mono text-xs font-medium text-signal hover:underline"
+                        className="text-xs font-medium text-burgundy hover:underline"
                       >
                         Load
                       </button>

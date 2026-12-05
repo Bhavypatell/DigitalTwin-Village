@@ -286,7 +286,7 @@ export function Village3DView({
         waterStatus: editWaterStatus,
         electricityStatus: editElectricityStatus,
       });
-      setQuickSavedMsg('Synced to SQLite & Live Twin');
+      setQuickSavedMsg('Synced to SQLite');
     } finally {
       setSavingQuickEdit(false);
     }
@@ -319,9 +319,12 @@ export function Village3DView({
     if (outageSimulated) {
       return (
         <>
-          <span className="font-mono font-semibold text-critical">GRID OUTAGE SIMULATED:</span>{' '}
+          <span className="font-mono uppercase text-[11px] font-semibold text-critical">
+            Power Outage Active
+          </span>{' '}
+          <span className="text-hairline-strong">/</span>{' '}
           <span className="text-ink-secondary">
-            11kV Transformer offline · Solar microgrid supplying critical backup
+            11kV Transformer offline · Solar backup engaged
           </span>
         </>
       );
@@ -329,9 +332,13 @@ export function Village3DView({
     if (waterShortageSimulated && activeBackendWaterSim) {
       return (
         <>
-          <span className="font-mono font-semibold text-critical">WATER SHORTAGE SIMULATED:</span>{' '}
+          <span className="font-mono uppercase text-[11px] font-semibold text-burgundy">
+            Water Shortage Active
+          </span>{' '}
+          <span className="text-hairline-strong">/</span>{' '}
           <span className="text-ink-secondary">
-            {activeBackendWaterSim.label} · ESR Reserve {waterLevelPct}%
+            {activeBackendWaterSim.label} · Tank Reserve{' '}
+            <span className="font-mono tabular-nums">{waterLevelPct}%</span>
           </span>
         </>
       );
@@ -340,19 +347,25 @@ export function Village3DView({
       case 'health':
         return (
           <>
-            <span className="font-mono font-semibold text-ink">HEALTH AUDIT:</span>{' '}
-            <span className="text-ok">Normal</span> ·{' '}
-            <span className="text-signal">Warning</span> ·{' '}
-            <span className="text-critical">Critical</span>
+            <span className="font-mono uppercase text-[11px] font-semibold text-ink">
+              Condition Audit
+            </span>{' '}
+            <span className="text-hairline-strong">/</span>{' '}
+            <span className="text-arch-green font-medium">Optimal</span> ·{' '}
+            <span className="text-warning font-medium">Moderate</span> ·{' '}
+            <span className="text-critical font-medium">Critical</span>
           </>
         );
       case 'water':
         return (
           <>
-            <span className="font-mono font-semibold text-ink">HYDRAULIC NETWORK:</span>{' '}
-            <span className="text-blueprint">Treated Mains</span> ·{' '}
-            <span className="text-critical">
-              Riser Leak ({effectiveWaterInput.distributionLossPct.toFixed(1)}% NRW)
+            <span className="font-mono uppercase text-[11px] font-semibold text-ink">
+              Water Network
+            </span>{' '}
+            <span className="text-hairline-strong">/</span>{' '}
+            <span className="text-blueprint font-medium">Supply Mains</span> ·{' '}
+            <span className="text-burgundy font-medium">
+              Leakage ({effectiveWaterInput.distributionLossPct.toFixed(1)}%)
             </span>
           </>
         );
@@ -366,30 +379,37 @@ export function Village3DView({
             : '0.0';
         return (
           <>
-            <span className="font-mono font-semibold text-ink">11kV &amp; SOLAR GRID:</span>{' '}
-            <span className="text-signal">Solar Trunk ({solarShare}%)</span> ·{' '}
-            <span className="text-olive">Utility Feeders</span>
+            <span className="font-mono uppercase text-[11px] font-semibold text-ink">
+              Power Grid
+            </span>{' '}
+            <span className="text-hairline-strong">/</span>{' '}
+            <span className="text-burgundy font-medium">Solar Trunk ({solarShare}%)</span> ·{' '}
+            <span className="text-arch-green font-medium">Civic Feeders</span>
           </>
         );
       }
       case 'projects':
         return (
           <>
-            <span className="font-mono font-semibold text-ink">CAPITAL WORKS:</span>{' '}
-            <span className="text-signal">In Progress</span> ·{' '}
-            <span className="text-blueprint">Planned</span> ·{' '}
-            <span className="text-ok">Completed</span> ({projects.length} sites)
+            <span className="font-mono uppercase text-[11px] font-semibold text-ink">
+              Capital Works
+            </span>{' '}
+            <span className="text-hairline-strong">/</span>{' '}
+            <span className="text-burgundy font-medium">In Progress</span> ·{' '}
+            <span className="text-blueprint font-medium">Planned</span> ·{' '}
+            <span className="text-arch-green font-medium">Completed</span> ({projects.length} sites)
           </>
         );
       default:
         return (
           <>
-            <span className="font-mono font-semibold text-ink">
-              SURVEY MASTER PLAN ({assets.length} ASSETS):
+            <span className="font-mono uppercase text-[11px] font-semibold text-ink">
+              Master Plan ({assets.length} Assets)
             </span>{' '}
-            <span className="text-ok">Normal</span> ·{' '}
-            <span className="text-signal">Warning</span> ·{' '}
-            <span className="text-critical">Critical</span>
+            <span className="text-hairline-strong">/</span>{' '}
+            <span className="text-arch-green font-medium">Normal</span> ·{' '}
+            <span className="text-warning font-medium">Warning</span> ·{' '}
+            <span className="text-critical font-medium">Critical</span>
           </>
         );
     }
@@ -405,36 +425,30 @@ export function Village3DView({
     assets.length,
   ]);
 
-  const activeLat = selectedAsset ? selectedAsset.latitude : snapshot.village.latitude;
-  const activeLon = selectedAsset ? selectedAsset.longitude : snapshot.village.longitude;
-
   return (
     <div className="space-y-4">
-      {/* Architectural Workstation Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between border-b border-hairline pb-4">
+      {/* Editorial Architectural Plate Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between border-b border-hairline pb-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
-            SPATIAL WORKSTATION · WGS84 {activeLat.toFixed(4)}°N {activeLon.toFixed(4)}°E · ELEV +42.4m ASL
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted mb-1">
+            Spatial Model · Scale 1:500 · {snapshot.village.latitude.toFixed(4)}°N,{' '}
+            {snapshot.village.longitude.toFixed(4)}°E
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-            3D Digital Twin — {snapshot.village.name}
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            3D Village — {snapshot.village.name}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-ink-muted">
-          <span>SCALE 1:500</span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {navigationMode === 'walkthrough'
-              ? 'WASD MOVE · DRAG LOOK · ESC EXIT'
-              : 'L-DRAG ORBIT · R-DRAG PAN · SCROLL ZOOM'}
-          </span>
-        </div>
+        <p className="font-mono text-[11px] text-ink-muted shrink-0">
+          {navigationMode === 'walkthrough'
+            ? 'WASD / ARROWS TO WALK · DRAG TO LOOK · ESC TO EXIT'
+            : 'DRAG ORBIT · RIGHT-DRAG PAN · SCROLL ZOOM · CLICK ASSET'}
+        </p>
       </div>
 
-      {/* Crisp Segmented Category Filter Rail */}
-      <div className="flex flex-wrap items-center gap-1 pb-0.5">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted pr-1.5 shrink-0">
-          <Filter className="h-3.5 w-3.5 text-olive" /> Sector
+      {/* Sector Filter Rail */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted pr-1.5 shrink-0">
+          <Filter className="h-3.5 w-3.5 text-ink-secondary" /> Sector
         </span>
         {CATEGORY_FILTERS.map((cat) => {
           const active = activeCategoryFilter === cat.id;
@@ -446,19 +460,26 @@ export function Village3DView({
               type="button"
               data-testid={`filter-cat-${cat.id}`}
               onClick={() => setActiveCategoryFilter(cat.id)}
-              className={`rounded-[2px] px-2 py-1 text-[11px] font-mono transition-colors whitespace-nowrap shrink-0 border ${
+              className={`rounded-[2px] px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
                 active
-                  ? 'bg-forest text-warmwhite border-forest dark:bg-signal-fill dark:text-forest dark:border-signal-fill font-medium'
+                  ? 'bg-ink text-surface border-ink'
                   : 'bg-surface border-hairline text-ink-secondary hover:border-hairline-strong hover:text-ink'
               }`}
             >
-              {cat.label} <span className="opacity-70">[{count}]</span>
+              {cat.label}{' '}
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  active ? 'text-surface/75' : 'text-ink-muted'
+                }`}
+              >
+                {count}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Geospatial 3D Viewport Frame */}
+      {/* Immersive 3D Village Viewport */}
       <div
         data-testid="village-3d-viewport"
         data-visualization-mode={visualizationMode}
@@ -468,7 +489,7 @@ export function Village3DView({
         data-selected-asset={selectedAsset?.code ?? 'none'}
         data-water-level-pct={waterLevelPct}
         data-water-simulated={waterShortageSimulated ? 'true' : 'false'}
-        className="relative h-[650px] w-full overflow-hidden rounded-[2px] border border-hairline-strong/50 bg-[#E4E1D5]"
+        className="relative h-[660px] w-full overflow-hidden rounded-[2px] border border-hairline-strong bg-[#E7F1F7]"
       >
         {/* Dedicated Isolated R3F Canvas Layer */}
         <div className="h-full w-full">
@@ -493,40 +514,40 @@ export function Village3DView({
 
         {webglError && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-surface p-6 text-center">
-            <AlertTriangle className="h-8 w-8 text-signal mb-3" />
+            <AlertTriangle className="h-8 w-8 text-warning mb-3" />
             <p className="text-sm font-medium text-ink">{webglError}</p>
           </div>
         )}
 
-        {/* Top-Left Survey Mode Legend (Solid Surface, Zero Backdrop-Blur) */}
-        <div className="pointer-events-none absolute top-3.5 left-3.5 z-10 max-w-[calc(100%-27rem)] rounded-[2px] bg-surface border border-hairline-strong/40 px-3 py-1.5 text-xs text-ink shadow-sm">
+        {/* Top-Left Architectural Legend Bar */}
+        <div className="pointer-events-none absolute top-3.5 left-3.5 z-10 max-w-[calc(100%-27rem)] rounded-[2px] bg-surface/95 border border-hairline px-3 py-1.5 text-xs text-ink">
           {modeLegendText}
         </div>
 
-        {/* Top-Right Workstation Instrument Controls */}
+        {/* Top-Right Scene Controls */}
         <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
           <button
             type="button"
             data-testid="btn-3d-outage-toggle"
             onClick={() => onToggleOutage(!outageSimulated)}
-            className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-mono font-medium transition-colors whitespace-nowrap shadow-sm ${
+            className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
               outageSimulated
-                ? 'bg-critical border-critical text-warmwhite'
-                : 'bg-surface border-hairline-strong/40 text-ink hover:border-signal-fill'
+                ? 'bg-critical border-critical text-surface'
+                : 'bg-surface/95 border-hairline text-ink hover:bg-stone'
             }`}
           >
             <PowerOff className="h-3.5 w-3.5" />
-            {outageSimulated ? 'Restore Grid' : 'Test Outage'}
+            {outageSimulated ? 'Restore Power' : 'Test Outage'}
           </button>
 
           <button
             type="button"
             data-testid="btn-walkthrough-toggle"
             onClick={handleToggleWalkthrough}
-            className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-mono font-medium transition-colors whitespace-nowrap shadow-sm ${
+            className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
               navigationMode === 'walkthrough'
-                ? 'bg-signal-fill border-signal-fill text-forest font-semibold'
-                : 'bg-surface border-hairline-strong/40 text-ink hover:border-signal-fill'
+                ? 'bg-ink border-ink text-surface'
+                : 'bg-surface/95 border-hairline text-ink hover:bg-stone'
             }`}
           >
             {navigationMode === 'walkthrough' ? (
@@ -535,7 +556,7 @@ export function Village3DView({
               </>
             ) : (
               <>
-                <Footprints className="h-3.5 w-3.5 text-olive" /> Walkthrough
+                <Footprints className="h-3.5 w-3.5 text-burgundy" /> Street Walk
               </>
             )}
           </button>
@@ -544,15 +565,15 @@ export function Village3DView({
             type="button"
             data-testid="btn-lighting-toggle"
             onClick={() => setLightingMode((m) => (m === 'day' ? 'dusk' : 'day'))}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline-strong/40 px-2.5 py-1.5 text-[11px] font-mono font-medium text-ink hover:border-hairline-strong shadow-sm whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface/95 border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-stone whitespace-nowrap"
           >
             {lightingMode === 'day' ? (
               <>
-                <Moon className="h-3.5 w-3.5 text-blueprint" /> Dusk
+                <Moon className="h-3.5 w-3.5 text-ink-muted" /> Dusk
               </>
             ) : (
               <>
-                <Sun className="h-3.5 w-3.5 text-signal-fill" /> Day
+                <Sun className="h-3.5 w-3.5 text-warning" /> Daylight
               </>
             )}
           </button>
@@ -561,61 +582,50 @@ export function Village3DView({
             type="button"
             data-testid="btn-reset-camera"
             onClick={handleResetCamera}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline-strong/40 px-2.5 py-1.5 text-[11px] font-mono font-medium text-ink hover:border-hairline-strong shadow-sm whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface/95 border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-stone whitespace-nowrap"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-olive" /> Reset
+            <RotateCcw className="h-3.5 w-3.5 text-ink-muted" /> Reset View
           </button>
         </div>
 
-        {/* Top-Right Below Buttons: Geospatial Datum & Scale Reticle */}
-        <div className="pointer-events-none hidden md:flex flex-col items-end gap-1 absolute top-14 right-3.5 z-10 rounded-[2px] bg-surface/95 border border-hairline px-2.5 py-2 font-mono text-[10px] text-ink-muted">
-          <div className="flex items-center gap-2 text-ink">
-            <span>N 000°</span>
-            <span aria-hidden="true">|</span>
-            <span>ELEV +42.4m</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span>0</span>
-            <span className="inline-flex h-1.5 w-14 border-x border-b border-ink-secondary">
-              <span className="w-1/2 bg-ink-secondary h-full" />
-            </span>
-            <span>50m</span>
-          </div>
-        </div>
-
-        {/* Street-Level Walkthrough Telemetry Banner */}
+        {/* Street-Level Walkthrough Banner */}
         {navigationMode === 'walkthrough' && (
           <div
             data-testid="walkthrough-hud-banner"
-            className="pointer-events-none absolute top-14 left-3.5 z-10 rounded-[2px] bg-surface border border-signal-fill px-3 py-1.5 text-xs text-ink shadow-sm"
+            className="pointer-events-none absolute top-14 left-3.5 z-10 rounded-[2px] bg-surface/95 border border-ink px-3 py-1.5 text-xs text-ink"
           >
-            <span className="font-mono font-semibold text-signal">STREET SURVEY MODE</span> ·{' '}
-            <span className="font-mono text-ink">W A S D</span> / Arrows move · Drag to look · Esc exits
+            <span className="font-mono uppercase text-[11px] font-semibold text-burgundy">
+              Street Walk
+            </span>{' '}
+            · W A S D or Arrows to move · Drag to look · Esc to exit
           </div>
         )}
 
-        {/* Technical Database-Connected Building Inspector Panel */}
+        {/* Editorial Infrastructure Inspection Sheet */}
         {selectedAsset && (
           <div
             data-testid="asset-inspector-card"
-            className="absolute top-14 left-3.5 z-10 w-[356px] max-w-[calc(100%-2rem)] max-h-[calc(100%-13.5rem)] overflow-y-auto rounded-[2px] bg-surface border border-hairline-strong p-4 shadow-xl"
+            className={`absolute top-13 left-3.5 z-10 w-[364px] max-w-[calc(100%-2rem)] overflow-y-auto rounded-[2px] bg-surface border border-hairline-strong p-3.5 ${
+              dockOpen ? 'max-h-[calc(100%-11.25rem)]' : 'max-h-[calc(100%-5.5rem)]'
+            }`}
           >
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-hairline">
+            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-hairline">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-signal">
-                  <span>DB #{selectedAsset.id}</span>
-                  <span aria-hidden="true">·</span>
-                  <span data-testid="inspector-asset-code" className="font-semibold">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
+                  <span
+                    data-testid="inspector-asset-code"
+                    className="font-semibold text-burgundy"
+                  >
                     {selectedAsset.code}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-ink-muted">v{selectedAsset.version}</span>
+                  <span className="text-hairline-strong">/</span>
+                  <span className="uppercase">{selectedAsset.category}</span>
                 </div>
-                <h2 className="mt-0.5 font-display text-base font-bold text-ink leading-snug">
+                <h2 className="mt-0.5 font-display text-base font-semibold text-ink leading-snug">
                   {selectedAsset.name}
                 </h2>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] font-mono text-ink-muted">
-                  <MapPin className="h-3 w-3 shrink-0 text-olive" />
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                  <MapPin className="h-3 w-3 shrink-0 text-blueprint" />
                   <span className="truncate">{selectedZoneName}</span>
                 </p>
               </div>
@@ -623,70 +633,71 @@ export function Village3DView({
                 type="button"
                 onClick={() => setSelectedAssetCode(null)}
                 aria-label="Close asset inspector"
-                className="rounded-[2px] p-1 text-ink-muted hover:bg-surface-alt hover:text-ink"
+                className="rounded-[2px] p-1 text-ink-muted hover:bg-stone hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Condition + Status Ledger Row */}
-            <div className="mt-3 flex items-center justify-between border border-hairline bg-surface-alt px-3 py-2 text-xs">
+            {/* Condition & Status Row */}
+            <div className="mt-2.5 flex items-center justify-between border border-hairline bg-stone/50 px-2.5 py-1.5 text-xs">
               <div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                  Condition{' '}
-                </span>
+                <span className="text-ink-muted">Condition: </span>
                 <span
                   data-testid="inspector-condition"
-                  className={`font-mono font-semibold ${
+                  className={`font-mono font-semibold tabular-nums ${
                     selectedAsset.condition === 'Critical'
                       ? 'text-critical'
                       : selectedAsset.condition === 'Moderate'
-                        ? 'text-signal'
+                        ? 'text-warning'
                         : selectedAsset.condition === 'Optimal'
-                          ? 'text-ok'
+                          ? 'text-arch-green'
                           : 'text-blueprint'
                   }`}
                 >
                   {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
                 </span>
               </div>
-              <span data-testid="inspector-status" className="font-mono text-[11px] text-ink-secondary">
+              <span
+                data-testid="inspector-status"
+                className="font-mono text-[11px] font-medium text-ink-secondary"
+              >
                 {selectedAsset.status}
               </span>
             </div>
 
-            {/* Authoritative Utility Status Grid */}
-            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-              <div className="border border-hairline bg-surface-alt px-2.5 py-1.5">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            {/* Utility Status Cells */}
+            <div className="mt-2 grid grid-cols-2 gap-px bg-hairline border border-hairline text-xs">
+              <div className="bg-surface px-2.5 py-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">
                   Water Supply
                 </p>
                 <p
                   data-testid="inspector-water-status"
-                  className={`mt-0.5 font-mono text-xs font-semibold ${
+                  className={`mt-0.5 text-xs font-semibold ${
                     selectedAsset.waterStatus === 'Disconnected' ||
                     selectedAsset.waterStatus === 'Shortage'
                       ? 'text-critical'
                       : selectedAsset.waterStatus === 'Low Pressure'
-                        ? 'text-signal'
-                        : 'text-ok'
+                        ? 'text-warning'
+                        : 'text-blueprint'
                   }`}
                 >
                   {selectedAsset.waterStatus}
                 </p>
               </div>
-              <div className="border border-hairline bg-surface-alt px-2.5 py-1.5">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+              <div className="bg-surface px-2.5 py-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">
                   Electricity
                 </p>
                 <p
                   data-testid="inspector-electricity-status"
-                  className={`mt-0.5 font-mono text-xs font-semibold ${
+                  className={`mt-0.5 text-xs font-semibold ${
                     selectedAsset.electricityStatus === 'Outage'
                       ? 'text-critical'
                       : selectedAsset.electricityStatus === 'Voltage Drop'
-                        ? 'text-signal'
-                        : 'text-ok'
+                        ? 'text-warning'
+                        : 'text-arch-green'
                   }`}
                 >
                   {selectedAsset.electricityStatus}
@@ -698,32 +709,34 @@ export function Village3DView({
             {relatedAlerts.length > 0 && (
               <div
                 data-testid="inspector-related-alerts"
-                className="mt-2.5 border border-critical/60 bg-critical/10 px-2.5 py-2 space-y-1"
+                className="mt-2 border border-critical/40 bg-critical/8 px-2.5 py-1.5 space-y-0.5"
               >
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-critical">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] font-semibold text-critical">
                   Active Alerts ({relatedAlerts.length})
                 </p>
-                {relatedAlerts.slice(0, 3).map((alert) => (
-                  <p key={alert.id} className="text-[11px] text-ink leading-snug">
+                {relatedAlerts.slice(0, 2).map((alert) => (
+                  <p key={alert.id} className="text-xs text-ink leading-snug">
                     · {alert.title}
                   </p>
                 ))}
               </div>
             )}
 
-            {/* Domain Telemetry Matrix */}
-            <div className="mt-3 grid grid-cols-2 gap-px bg-hairline border border-hairline text-xs">
+            {/* Asset Technical Specifications */}
+            <div className="mt-2 grid grid-cols-2 gap-px bg-hairline border border-hairline text-xs">
               {selectedMetrics.map((metric) => (
-                <div key={metric.label} className="bg-surface px-2.5 py-2">
-                  <p className="font-mono text-[10px] text-ink-muted">{metric.label}</p>
+                <div key={metric.label} className="bg-surface px-2.5 py-1.5">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.06em] text-ink-muted">
+                    {metric.label}
+                  </p>
                   <p
-                    className={`mt-0.5 font-mono text-xs font-medium tabular-nums ${
+                    className={`mt-0.5 text-xs font-medium tabular-nums ${
                       metric.tone === 'critical'
                         ? 'text-critical'
                         : metric.tone === 'warn'
-                          ? 'text-signal'
+                          ? 'text-warning'
                           : metric.tone === 'good'
-                            ? 'text-ok'
+                            ? 'text-arch-green'
                             : metric.tone === 'accent'
                               ? 'text-blueprint'
                               : 'text-ink'
@@ -735,21 +748,21 @@ export function Village3DView({
               ))}
             </div>
 
-            {/* Quick Live SQLite Status Sync Control */}
-            <div className="mt-3 border border-hairline bg-surface-alt p-2.5 space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                Live SQLite Authority Override
+            {/* Compact Live SQLite Status Editor */}
+            <div className="mt-2.5 border border-hairline bg-stone/45 p-2.5 space-y-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] font-semibold text-ink">
+                Update Asset Record
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 <div className="space-y-0.5">
-                  <span className="block font-mono text-[9px] uppercase tracking-wider text-ink-muted">
+                  <span className="block text-[10px] font-mono uppercase text-ink-muted">
                     Condition
                   </span>
                   <select
                     aria-label="Update condition"
                     value={editCondition}
                     onChange={(e) => setEditCondition(e.target.value as ConditionLevel)}
-                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-[11px] font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     <option value="Optimal">Optimal</option>
                     <option value="Good">Good</option>
@@ -758,14 +771,14 @@ export function Village3DView({
                   </select>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="block font-mono text-[9px] uppercase tracking-wider text-ink-muted">
+                  <span className="block text-[10px] font-mono uppercase text-ink-muted">
                     Status
                   </span>
                   <select
                     aria-label="Update operational status"
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as ProjectStatus)}
-                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-[11px] font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     <option value="Operational">Operational</option>
                     <option value="In Progress">In Progress</option>
@@ -774,7 +787,7 @@ export function Village3DView({
                   </select>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="block font-mono text-[9px] uppercase tracking-wider text-ink-muted">
+                  <span className="block text-[10px] font-mono uppercase text-ink-muted">
                     Water
                   </span>
                   <select
@@ -782,7 +795,7 @@ export function Village3DView({
                     data-testid="inspector-edit-water"
                     value={editWaterStatus}
                     onChange={(e) => setEditWaterStatus(e.target.value as WaterSupplyStatus)}
-                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-[11px] font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     <option value="Available">Available</option>
                     <option value="Low Pressure">Low Pressure</option>
@@ -791,8 +804,8 @@ export function Village3DView({
                   </select>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="block font-mono text-[9px] uppercase tracking-wider text-ink-muted">
-                    Power
+                  <span className="block text-[10px] font-mono uppercase text-ink-muted">
+                    Electricity
                   </span>
                   <select
                     aria-label="Update electricity status"
@@ -801,7 +814,7 @@ export function Village3DView({
                     onChange={(e) =>
                       setEditElectricityStatus(e.target.value as ElectricitySupplyStatus)
                     }
-                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-[11px] font-mono text-ink focus:border-signal-fill focus:outline-none"
+                    className="w-full rounded-[2px] bg-surface border border-hairline px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
                   >
                     <option value="Connected">Connected</option>
                     <option value="Solar Backup">Solar Backup</option>
@@ -810,34 +823,37 @@ export function Village3DView({
                   </select>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 pt-0.5">
                 <button
                   type="button"
                   data-testid="btn-3d-quick-save"
                   disabled={savingQuickEdit}
                   onClick={handleSaveQuickStatus}
-                  className="inline-flex items-center gap-1 rounded-[2px] bg-signal-fill hover:opacity-90 px-2.5 py-1 text-xs font-mono font-semibold text-forest disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-[2px] bg-burgundy hover:bg-burgundy-hover px-3 py-1.5 text-xs font-medium text-surface disabled:opacity-50"
                 >
-                  <Check className="h-3.5 w-3.5" /> {savingQuickEdit ? 'Syncing...' : 'Save to DB'}
+                  <Check className="h-3.5 w-3.5" /> {savingQuickEdit ? 'Saving...' : 'Save Changes'}
                 </button>
                 {quickSavedMsg && (
-                  <span className="font-mono text-[10px] text-ok">{quickSavedMsg}</span>
+                  <span className="font-mono text-[11px] font-medium text-arch-green">
+                    {quickSavedMsg}
+                  </span>
                 )}
               </div>
             </div>
 
-            <p className="mt-2.5 text-xs text-ink-secondary leading-relaxed">
-              {selectedAsset.notes || 'Operational inspection logged.'}
+            <p className="mt-2 text-xs text-ink-secondary leading-relaxed">
+              {selectedAsset.notes || 'Operational inspection recorded.'}
             </p>
 
-            <div className="mt-3 pt-2 border-t border-hairline flex items-center justify-between text-[11px] font-mono">
-              <span className="text-ink-muted">
+            <div className="mt-2.5 pt-2 border-t border-hairline flex items-center justify-between gap-2 text-[11px]">
+              <div className="font-mono text-ink-muted tabular-nums min-w-0 truncate">
                 {selectedAsset.latitude.toFixed(4)}°N, {selectedAsset.longitude.toFixed(4)}°E
-              </span>
+                {selectedAsset.updatedAt ? ` · ${selectedAsset.updatedAt.slice(0, 10)}` : ''}
+              </div>
               <button
                 type="button"
                 onClick={onEditInRegistry}
-                className="font-medium text-signal hover:underline whitespace-nowrap"
+                className="font-medium text-burgundy hover:underline whitespace-nowrap shrink-0"
               >
                 Open Registry →
               </button>
@@ -845,30 +861,30 @@ export function Village3DView({
           </div>
         )}
 
-        {/* Collapsible Neo-Industrial Bottom Command Dock */}
-        <div className="absolute bottom-3.5 left-1/2 z-10 -translate-x-1/2 w-[min(1060px,calc(100%-2rem))] flex flex-col items-center">
+        {/* Collapsible Bottom Architectural Control Dock */}
+        <div className="absolute bottom-3.5 left-1/2 z-10 -translate-x-1/2 w-[min(1040px,calc(100%-2rem))] flex flex-col items-center">
           <button
             type="button"
             onClick={() => setDockOpen((v) => !v)}
-            className="mb-1 inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline-strong/40 px-3 py-0.5 text-[10px] font-mono uppercase tracking-wider text-ink-muted hover:text-ink"
+            className="mb-1.5 inline-flex items-center gap-1.5 rounded-[2px] bg-surface/95 border border-hairline px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-secondary hover:text-ink"
           >
             {dockOpen ? (
               <>
-                <ChevronDown className="h-3 w-3" /> Hide Instrument Dock (H)
+                <ChevronDown className="h-3.5 w-3.5" /> Hide Controls (H)
               </>
             ) : (
               <>
-                <ChevronUp className="h-3 w-3" /> Show Instrument Dock (H)
+                <ChevronUp className="h-3.5 w-3.5" /> Show Controls (H)
               </>
             )}
           </button>
 
           {dockOpen && (
-            <div className="w-full rounded-[2px] bg-surface border border-hairline-strong/50 px-3 py-2 shadow-xl space-y-2">
-              {/* Row 1: 5 Twin Layers + DB Asset Picker */}
+            <div className="w-full rounded-[2px] bg-surface/95 border border-hairline-strong px-3 py-2.5 space-y-2">
+              {/* Row 1: Layer Modes + Asset Selector */}
               <div className="flex items-center justify-between gap-2 overflow-x-auto">
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-ink-muted pr-1.5">
+                  <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted pr-1.5">
                     Layer
                   </span>
                   {MODE_OPTIONS.map((opt) => {
@@ -881,10 +897,10 @@ export function Village3DView({
                         data-testid={`mode-btn-${opt.id}`}
                         aria-pressed={active}
                         onClick={() => setVisualizationMode(opt.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-mono transition-colors whitespace-nowrap shrink-0 ${
+                        className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                           active
-                            ? 'bg-forest text-warmwhite border-forest dark:bg-signal-fill dark:text-forest dark:border-signal-fill font-semibold'
-                            : 'bg-surface-alt border-hairline text-ink-secondary hover:border-hairline-strong hover:text-ink'
+                            ? 'bg-ink text-surface border-ink'
+                            : 'bg-stone/50 border-hairline text-ink-secondary hover:border-hairline-strong hover:text-ink'
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" />
@@ -907,26 +923,26 @@ export function Village3DView({
                       setSelectedAssetCode(null);
                     }
                   }}
-                  className="rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-1 text-xs font-mono text-ink max-w-[220px] focus:border-signal-fill focus:outline-none shrink-0"
+                  className="rounded-[2px] bg-stone/50 border border-hairline px-2.5 py-1 text-xs text-ink max-w-[240px] focus:border-ink focus:outline-none shrink-0"
                 >
                   <option value="">
                     {activeCategoryFilter === 'all'
-                      ? `All DB Assets (${assets.length})...`
-                      : `Filtered (${filteredAssets.length})...`}
+                      ? `Select Asset (${assets.length})...`
+                      : `Filtered Assets (${filteredAssets.length})...`}
                   </option>
                   {filteredAssets.map((a) => (
                     <option key={a.id} value={a.code}>
-                      #{a.id} {a.code} — {a.name}
+                      {a.code} — {a.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Row 2: Quick Landmark Focus Coordinates */}
+              {/* Row 2: Landmark Quick Focus & Scale Reference */}
               <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2 overflow-x-auto">
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted pr-1.5 whitespace-nowrap">
-                    <Building2 className="h-3 w-3 text-olive" /> Focus
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted pr-1.5 whitespace-nowrap">
+                    <Building2 className="h-3.5 w-3.5 text-ink-secondary" /> Landmarks
                   </span>
                   {QUICK_LANDMARKS.map((lm) => {
                     const isSelected = selectedAssetCode === lm.code;
@@ -936,10 +952,10 @@ export function Village3DView({
                         type="button"
                         data-testid={`focus-btn-${lm.code}`}
                         onClick={() => handleSelectAssetCode(lm.code)}
-                        className={`rounded-[2px] border px-2 py-0.5 text-[11px] font-mono transition-colors whitespace-nowrap shrink-0 ${
+                        className={`rounded-[2px] border px-2.5 py-0.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                           isSelected
-                            ? 'bg-signal-fill/15 text-signal border-signal-fill font-medium'
-                            : 'bg-surface-alt border-hairline text-ink-secondary hover:border-hairline-strong hover:text-ink'
+                            ? 'bg-burgundy/12 text-burgundy border-burgundy/55'
+                            : 'bg-stone/50 border-hairline text-ink-secondary hover:border-hairline-strong hover:text-ink'
                         }`}
                       >
                         {lm.label}
@@ -948,8 +964,8 @@ export function Village3DView({
                   })}
                 </div>
 
-                <span className="hidden lg:inline font-mono text-[10px] text-ink-muted whitespace-nowrap shrink-0">
-                  {snapshot.village.totalHouseholds.toLocaleString()} HOMES · {esrReservePct}% ESR
+                <span className="hidden lg:inline font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap shrink-0">
+                  N ↑ · {snapshot.village.totalHouseholds.toLocaleString()} HH · ESR {esrReservePct}%
                 </span>
               </div>
             </div>

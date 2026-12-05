@@ -22,7 +22,7 @@ interface DigitalTwinOverlaysProps {
   onSelectAssetCode: (code: string) => void;
 }
 
-/** Crisp architectural perimeter frame around a rectangular site footprint */
+/** Clean perimeter outline around a building or site footprint */
 function SitePerimeterFrame({
   x,
   z,
@@ -31,7 +31,7 @@ function SitePerimeterFrame({
   color,
   y = 0.16,
   thickness = 0.28,
-  opacity = 0.92,
+  opacity = 0.9,
 }: {
   x: number;
   z: number;
@@ -52,10 +52,10 @@ function SitePerimeterFrame({
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.28}
           transparent
           opacity={opacity}
-          roughness={0.3}
+          roughness={0.4}
         />
       </mesh>
       <mesh position={[0, 0, hd]}>
@@ -63,10 +63,10 @@ function SitePerimeterFrame({
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.28}
           transparent
           opacity={opacity}
-          roughness={0.3}
+          roughness={0.4}
         />
       </mesh>
       <mesh position={[-hw, 0, 0]}>
@@ -74,10 +74,10 @@ function SitePerimeterFrame({
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.28}
           transparent
           opacity={opacity}
-          roughness={0.3}
+          roughness={0.4}
         />
       </mesh>
       <mesh position={[hw, 0, 0]}>
@@ -85,10 +85,10 @@ function SitePerimeterFrame({
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.28}
           transparent
           opacity={opacity}
-          roughness={0.3}
+          roughness={0.4}
         />
       </mesh>
     </group>
@@ -100,7 +100,7 @@ function NetworkTube({
   points,
   radius,
   color,
-  emissiveIntensity = 0.55,
+  emissiveIntensity = 0.34,
 }: {
   points: Array<[number, number, number]>;
   radius: number;
@@ -126,18 +126,18 @@ function NetworkTube({
           color={color}
           emissive={color}
           emissiveIntensity={emissiveIntensity}
-          roughness={0.25}
-          metalness={0.2}
+          roughness={0.32}
+          metalness={0.18}
         />
       </mesh>
       {points.map((pt, idx) => (
         <mesh key={idx} position={pt} renderOrder={5}>
-          <sphereGeometry args={[radius * 1.48, 12, 10]} />
+          <sphereGeometry args={[radius * 1.45, 12, 10]} />
           <meshStandardMaterial
             color={color}
             emissive={color}
-            emissiveIntensity={emissiveIntensity + 0.2}
-            roughness={0.2}
+            emissiveIntensity={emissiveIntensity + 0.12}
+            roughness={0.28}
           />
         </mesh>
       ))}
@@ -170,7 +170,7 @@ export function DigitalTwinOverlays({
 
   return (
     <group name="digital-twin-overlays">
-      {/* Subtle Selection & Hover Perimeter Frames (Active in All Modes) */}
+      {/* Subtle Selection & Hover Perimeter Frames */}
       {selectedAsset && (() => {
         const anchor = resolveAssetAnchor(selectedAsset, customIndexMap.get(selectedAsset.code) ?? 0);
         return (
@@ -179,9 +179,9 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#D87943"
+            color="#A34F42"
             y={0.22}
-            thickness={0.4}
+            thickness={0.42}
             opacity={1}
           />
         );
@@ -195,15 +195,15 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#F5F3EA"
+            color="#FAF9F5"
             y={0.2}
-            thickness={0.22}
-            opacity={0.78}
+            thickness={0.24}
+            opacity={0.85}
           />
         );
       })()}
 
-      {/* Always-on Subtle Normal / Warning / Critical Status Beacons (DB-Synced!) */}
+      {/* Meaningful Warning / Critical Status Markers synced with SQLite */}
       {mode === 'normal' && (
         <group name="normal-status-indicators">
           {assets.map((asset) => {
@@ -224,7 +224,7 @@ export function DigitalTwinOverlays({
                 asset.status === 'Maintenance Required' ||
                 asset.waterStatus === 'Low Pressure' ||
                 asset.electricityStatus === 'Voltage Drop');
-            const hex = isCritical ? '#C04534' : isWarning ? '#D87943' : '#4D7C5A';
+            const hex = isCritical ? '#B64F45' : isWarning ? '#C18B43' : '#687B65';
 
             return (
               <group
@@ -234,7 +234,6 @@ export function DigitalTwinOverlays({
                   onSelectAssetCode(asset.code);
                 }}
               >
-                {/* Category Filter Highlight Ring OR Critical/Warning Alert Ring */}
                 {(activeCategoryFilter !== 'all' || isCritical || isWarning) && (
                   <SitePerimeterFrame
                     x={anchor.x}
@@ -243,22 +242,21 @@ export function DigitalTwinOverlays({
                     depth={anchor.depth}
                     color={hex}
                     y={0.18}
-                    thickness={isCritical ? 0.36 : 0.24}
-                    opacity={isCritical ? 0.95 : 0.72}
+                    thickness={isCritical ? 0.34 : 0.24}
+                    opacity={isCritical ? 0.92 : 0.72}
                   />
                 )}
-                {/* Compact floating operational status gem above Critical & Warning buildings (or filtered category) */}
                 {(isCritical || isWarning || activeCategoryFilter !== 'all') && (
                   <mesh
                     position={[anchor.x, anchor.height + 1.35, anchor.z]}
                     rotation={[0, Math.PI / 4, 0]}
                   >
-                    <octahedronGeometry args={[isCritical ? 0.85 : 0.55, 0]} />
+                    <octahedronGeometry args={[isCritical ? 0.76 : 0.5, 0]} />
                     <meshStandardMaterial
                       color={hex}
                       emissive={hex}
-                      emissiveIntensity={isCritical ? 1.15 : 0.65}
-                      roughness={0.22}
+                      emissiveIntensity={isCritical ? 0.52 : 0.28}
+                      roughness={0.32}
                     />
                   </mesh>
                 )}
@@ -268,7 +266,7 @@ export function DigitalTwinOverlays({
         </group>
       )}
 
-      {/* Active Power Outage Grid Alert Indicator (Visible in all modes when simulated) */}
+      {/* Active Power Outage Grid Alert Indicator */}
       {outageSimulated && (
         <group name="outage-alert-ring">
           {assets
@@ -282,9 +280,9 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width + 1.2}
                   depth={anchor.depth + 1.2}
-                  color={a.code === 'TRANSFORMER-001' ? '#EF4444' : '#F59E0B'}
+                  color={a.code === 'TRANSFORMER-001' ? '#B64F45' : '#C18B43'}
                   y={0.3}
-                  thickness={0.48}
+                  thickness={0.44}
                   opacity={1}
                 />
               );
@@ -306,9 +304,9 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width + 1.4}
                   depth={anchor.depth + 1.4}
-                  color="#EF4444"
+                  color="#A34F42"
                   y={0.32}
-                  thickness={0.48}
+                  thickness={0.44}
                   opacity={1}
                 />
               );
@@ -323,7 +321,14 @@ export function DigitalTwinOverlays({
             .filter((a) => activeCategoryFilter === 'all' || a.category === activeCategoryFilter)
             .map((asset) => {
               const anchor = resolveAssetAnchor(asset, customIndexMap.get(asset.code) ?? 0);
-              const hex = conditionToHex(asset.condition);
+              const hex =
+                asset.condition === 'Critical'
+                  ? '#B64F45'
+                  : asset.condition === 'Moderate'
+                    ? '#C18B43'
+                    : asset.condition === 'Optimal'
+                      ? '#687B65'
+                      : conditionToHex(asset.condition);
               const isCritical = asset.condition === 'Critical';
               const beaconBaseY = anchor.height + 1.4;
               const barHeight = Math.max(1.2, (asset.conditionScore / 100) * 4.5);
@@ -343,30 +348,30 @@ export function DigitalTwinOverlays({
                     depth={anchor.depth}
                     color={hex}
                     y={0.2}
-                    thickness={isCritical ? 0.45 : 0.3}
+                    thickness={isCritical ? 0.42 : 0.28}
                   />
                   <group position={[anchor.x, beaconBaseY, anchor.z]}>
                     <mesh position={[0, -0.7, 0]}>
                       <cylinderGeometry args={[0.08, 0.08, 1.4, 8]} />
-                      <meshStandardMaterial color={hex} emissive={hex} emissiveIntensity={0.5} />
+                      <meshStandardMaterial color={hex} emissive={hex} emissiveIntensity={0.28} />
                     </mesh>
                     <mesh position={[0, barHeight / 2, 0]}>
-                      <cylinderGeometry args={[0.55, 0.55, barHeight, 12]} />
+                      <cylinderGeometry args={[0.52, 0.52, barHeight, 12]} />
                       <meshStandardMaterial
                         color={hex}
                         emissive={hex}
-                        emissiveIntensity={isCritical ? 0.9 : 0.45}
-                        roughness={0.25}
+                        emissiveIntensity={isCritical ? 0.45 : 0.25}
+                        roughness={0.35}
                       />
                     </mesh>
                     {isCritical && (
-                      <mesh position={[0, barHeight + 1.25, 0]} rotation={[0, Math.PI / 4, 0]}>
-                        <octahedronGeometry args={[1.05, 0]} />
+                      <mesh position={[0, barHeight + 1.2, 0]} rotation={[0, Math.PI / 4, 0]}>
+                        <octahedronGeometry args={[0.92, 0]} />
                         <meshStandardMaterial
-                          color="#EF4444"
-                          emissive="#EF4444"
-                          emissiveIntensity={1.1}
-                          roughness={0.2}
+                          color="#B64F45"
+                          emissive="#B64F45"
+                          emissiveIntensity={0.5}
+                          roughness={0.3}
                         />
                       </mesh>
                     )}
@@ -384,15 +389,15 @@ export function DigitalTwinOverlays({
             <NetworkTube
               key={pipe.id}
               points={pipe.points}
-              radius={pipe.leaking ? 0.34 : pipe.kind === 'raw' ? 0.28 : 0.24}
+              radius={pipe.leaking ? 0.32 : pipe.kind === 'raw' ? 0.26 : 0.23}
               color={
                 pipe.leaking
-                  ? '#C04534'
+                  ? '#A34F42'
                   : pipe.kind === 'raw'
-                    ? '#46657A'
-                    : '#647F91'
+                    ? '#3E5766'
+                    : '#526B7A'
               }
-              emissiveIntensity={pipe.leaking ? 0.72 : 0.42}
+              emissiveIntensity={pipe.leaking ? 0.44 : 0.24}
             />
           ))}
           {assets
@@ -417,9 +422,9 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={isSevere ? '#C04534' : isWarn ? '#D87943' : '#647F91'}
+                  color={isSevere ? '#A34F42' : isWarn ? '#C18B43' : '#526B7A'}
                   y={0.24}
-                  thickness={0.42}
+                  thickness={0.4}
                 />
               );
             })}
@@ -437,15 +442,15 @@ export function DigitalTwinOverlays({
               color={
                 outageSimulated
                   ? feeder.kind === 'solar-trunk'
-                    ? '#D87943'
-                    : '#C04534'
+                    ? '#C18B43'
+                    : '#B64F45'
                   : feeder.kind === 'solar-trunk'
-                    ? '#D87943'
+                    ? '#A34F42'
                     : feeder.kind === 'civic-feed'
-                      ? '#687354'
-                      : '#C48B4B'
+                      ? '#687B65'
+                      : '#C18B43'
               }
-              emissiveIntensity={outageSimulated ? 0.72 : 0.5}
+              emissiveIntensity={outageSimulated ? 0.44 : 0.28}
             />
           ))}
           {[
@@ -459,14 +464,14 @@ export function DigitalTwinOverlays({
             <group key={idx} position={[px, 0, pz]}>
               <mesh position={[0, 2.6, 0]}>
                 <cylinderGeometry args={[0.12, 0.18, 5.2, 8]} />
-                <meshStandardMaterial color="#4B524A" roughness={0.5} metalness={0.6} />
+                <meshStandardMaterial color="#58635A" roughness={0.55} metalness={0.45} />
               </mesh>
               <mesh position={[0, 5.25, 0]}>
-                <octahedronGeometry args={[0.45, 0]} />
+                <octahedronGeometry args={[0.42, 0]} />
                 <meshStandardMaterial
-                  color={outageSimulated ? '#C04534' : '#D87943'}
-                  emissive={outageSimulated ? '#C04534' : '#D87943'}
-                  emissiveIntensity={0.65}
+                  color={outageSimulated ? '#B64F45' : '#A34F42'}
+                  emissive={outageSimulated ? '#B64F45' : '#A34F42'}
+                  emissiveIntensity={0.38}
                 />
               </mesh>
             </group>
@@ -489,9 +494,9 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={isOutage ? '#C04534' : '#D87943'}
+                  color={isOutage ? '#B64F45' : '#A34F42'}
                   y={0.24}
-                  thickness={0.4}
+                  thickness={0.38}
                 />
               );
             })}
@@ -505,10 +510,10 @@ export function DigitalTwinOverlays({
             const site = mapProjectToSite(project);
             const siteColor =
               project.status === 'Completed'
-                ? '#4D7C5A'
+                ? '#687B65'
                 : project.status === 'In Progress'
-                  ? '#D87943'
-                  : '#647F91';
+                  ? '#A34F42'
+                  : '#526B7A';
             const totalH = 5.0;
             const filledH = Math.max(0.4, (project.progressPct / 100) * totalH);
 
@@ -527,7 +532,7 @@ export function DigitalTwinOverlays({
                   depth={site.depth}
                   color={siteColor}
                   y={0.25}
-                  thickness={0.44}
+                  thickness={0.4}
                 />
                 {[
                   [-site.width / 2 - 0.5, -site.depth / 2 - 0.5],
@@ -537,21 +542,21 @@ export function DigitalTwinOverlays({
                 ].map(([cx, cz], i) => (
                   <mesh key={i} position={[site.x + cx, 1.5, site.z + cz]}>
                     <cylinderGeometry args={[0.14, 0.14, 3.0, 8]} />
-                    <meshStandardMaterial color={siteColor} emissive={siteColor} emissiveIntensity={0.5} />
+                    <meshStandardMaterial color={siteColor} emissive={siteColor} emissiveIntensity={0.32} />
                   </mesh>
                 ))}
                 <group position={[site.x + site.width / 2 + 1.2, 0.2, site.z]}>
                   <mesh position={[0, totalH / 2, 0]}>
                     <boxGeometry args={[0.85, totalH, 0.85]} />
-                    <meshStandardMaterial color="#1E293B" transparent opacity={0.35} roughness={0.4} />
+                    <meshStandardMaterial color="#3F4B43" transparent opacity={0.3} roughness={0.45} />
                   </mesh>
                   <mesh position={[0, filledH / 2, 0]}>
                     <boxGeometry args={[0.92, filledH, 0.92]} />
                     <meshStandardMaterial
                       color={siteColor}
                       emissive={siteColor}
-                      emissiveIntensity={0.65}
-                      roughness={0.25}
+                      emissiveIntensity={0.38}
+                      roughness={0.3}
                     />
                   </mesh>
                 </group>
