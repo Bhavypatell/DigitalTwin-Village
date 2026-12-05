@@ -1,24 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Bell, Menu, RefreshCw } from 'lucide-react';
-import {
-  askVillageAssistant,
-  createBudgetItem,
-  createInfrastructure,
-  createWasteRecord,
-  deleteBudgetItem,
-  deleteInfrastructure,
-  deleteSimulationScenario,
-  fetchVillageSnapshot,
-  resetDemoData,
-  saveSimulationScenario,
-  updateAlertStatus,
-  updateInfrastructure,
-  updateTransformer,
-  updateVillageProfile,
-  updateWasteRecord,
-  type BudgetPayload,
-  type InfrastructurePayload,
-} from './lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, Menu, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
+import { useVillageStore } from './store/villageStore';
 import { NAV_ITEMS, SidebarNav } from './components/SidebarNav';
 import { DashboardView } from './components/DashboardView';
 import { Village3DView } from './components/Village3DView';
@@ -33,23 +15,50 @@ import { ScenarioSimulatorView } from './components/ScenarioSimulatorView';
 import { AIAssistantView } from './components/AIAssistantView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
+import type { BudgetPayload, InfrastructurePayload } from './lib/api';
 import type {
   AlertStatus,
   ConditionLevel,
+  ElectricitySupplyStatus,
   NavSection,
   ProjectStatus,
   TransformerUnit,
   VillageProfile,
-  VillageSnapshot,
   WasteRecord,
   WaterSimulationInput,
+  WaterSupplyStatus,
 } from './lib/types';
 
 export default function App() {
+  const {
+    snapshot,
+    syncVersion,
+    connectionStatus,
+    loading,
+    error,
+    mutationError,
+    clearMutationError,
+    refreshSnapshot,
+    fetchLatestAsset,
+    updateVillage,
+    createAsset,
+    updateAsset,
+    deleteAsset,
+    runWaterSimulationOnBackend,
+    clearActiveSimulation,
+    saveScenario,
+    deleteScenario,
+    updateTransformerUnit,
+    addWasteRecord,
+    editWasteRecord,
+    addBudget,
+    removeBudget,
+    setAlertStatus,
+    askAI,
+    resetDemo,
+  } = useVillageStore();
+
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
-  const [snapshot, setSnapshot] = useState<VillageSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [focus3DAssetId, setFocus3DAssetId] = useState<number | null>(null);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
@@ -62,30 +71,23 @@ export default function App() {
     annualGrowthRatePct: 1.85,
   });
 
-  const loadSnapshot = useCallback(async (syncSimDefaults = false) => {
-    setError(null);
-    try {
-      const data = await fetchVillageSnapshot();
-      setSnapshot(data);
-      if (syncSimDefaults) {
-        setWaterSimInput({
-          population: data.village.totalPopulation,
-          consumptionPerPersonLpd: data.village.perCapitaWaterLiters,
-          availableSupplyLpd: data.village.dailyWaterSupplyLiters,
-          distributionLossPct: data.village.distributionLossPct,
-          annualGrowthRatePct: data.village.annualGrowthRatePct,
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to connect to DigitalTwin server.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  const hydratedSimRef = useRef(false);
   useEffect(() => {
-    loadSnapshot(true);
-  }, [loadSnapshot]);
+    if (!snapshot) return;
+    if (snapshot.activeWaterSimulation) {
+      setWaterSimInput(snapshot.activeWaterSimulation.inputs as WaterSimulationInput);
+      hydratedSimRef.current = true;
+    } else if (!hydratedSimRef.current) {
+      setWaterSimInput({
+        population: snapshot.village.totalPopulation,
+        consumptionPerPersonLpd: snapshot.village.perCapitaWaterLiters,
+        availableSupplyLpd: snapshot.village.dailyWaterSupplyLiters,
+        distributionLossPct: snapshot.village.distributionLossPct,
+        annualGrowthRatePct: snapshot.village.annualGrowthRatePct,
+      });
+      hydratedSimRef.current = true;
+    }
+  }, [snapshot]);
 
   const handleInspectAssetIn3D = useCallback((assetId: number) => {
     setFocus3DAssetId(assetId);
@@ -93,22 +95,37 @@ export default function App() {
   }, []);
 
   const handleApplyWaterBaseline = async (input: WaterSimulationInput) => {
-    const updated = await updateVillageProfile({
+    await updateVillage({
       totalPopulation: input.population,
       perCapitaWaterLiters: input.consumptionPerPersonLpd,
       dailyWaterSupplyLiters: input.availableSupplyLpd,
       distributionLossPct: input.distributionLossPct,
       annualGrowthRatePct: input.annualGrowthRatePct,
     });
-    setSnapshot(updated);
+  };
+
+  const handleRunBackendWaterSim = async (
+    payload: WaterSimulationInput & { label?: string },
+  ) => {
+    await runWaterSimulationOnBackend(payload);
+  };
+
+  const handleClearBackendWaterSim = async () => {
+    const next = await clearActiveSimulation();
+    setWaterSimInput({
+      population: next.village.totalPopulation,
+      consumptionPerPersonLpd: next.village.perCapitaWaterLiters,
+      availableSupplyLpd: next.village.dailyWaterSupplyLiters,
+      distributionLossPct: next.village.distributionLossPct,
+      annualGrowthRatePct: next.village.annualGrowthRatePct,
+    });
   };
 
   const handleUpdateStorage = async (payload: {
     waterStorageCapacityLiters: number;
     currentWaterStorageLiters: number;
   }) => {
-    const updated = await updateVillageProfile(payload);
-    setSnapshot(updated);
+    await updateVillage(payload);
   };
 
   const handleSaveScenario = async (payload: {
@@ -117,18 +134,16 @@ export default function App() {
     estimatedCapexInr: number;
     input: WaterSimulationInput;
   }) => {
-    const res = await saveSimulationScenario({
+    await saveScenario({
       name: payload.name,
       description: payload.description,
       estimatedCapexInr: payload.estimatedCapexInr,
       ...payload.input,
     });
-    setSnapshot(res.snapshot);
   };
 
   const handleDeleteScenario = async (id: number) => {
-    const res = await deleteSimulationScenario(id);
-    setSnapshot(res.snapshot);
+    await deleteScenario(id);
   };
 
   const handleUpdateGrowthRate = async (
@@ -136,12 +151,11 @@ export default function App() {
     population: number,
     households: number,
   ) => {
-    const updated = await updateVillageProfile({
+    const updated = await updateVillage({
       annualGrowthRatePct: growthRatePct,
       totalPopulation: population,
       totalHouseholds: households,
     });
-    setSnapshot(updated);
     setWaterSimInput((prev) => ({
       ...prev,
       population: updated.village.totalPopulation,
@@ -155,45 +169,52 @@ export default function App() {
     gridSupplyKwh: number;
     outageSimulated: boolean;
   }) => {
-    const updated = await updateVillageProfile(payload);
-    setSnapshot(updated);
+    await updateVillage(payload);
   };
 
   const handleToggleOutage = async (outageSimulated: boolean) => {
-    const updated = await updateVillageProfile({ outageSimulated });
-    setSnapshot(updated);
+    await updateVillage({ outageSimulated });
   };
 
   const handleUpdateTransformer = async (
     id: number,
     payload: Partial<Pick<TransformerUnit, 'loadPct' | 'temperatureC' | 'status' | 'condition'>>,
   ) => {
-    const res = await updateTransformer(id, payload);
-    setSnapshot(res.snapshot);
+    await updateTransformerUnit(id, payload);
   };
 
   const handleCreateInfra = async (payload: InfrastructurePayload) => {
-    const res = await createInfrastructure(payload);
-    setSnapshot(res.snapshot);
+    await createAsset(payload);
   };
 
   const handleUpdateInfra = async (id: number, payload: Partial<InfrastructurePayload>) => {
-    const res = await updateInfrastructure(id, payload);
-    setSnapshot(res.snapshot);
+    await updateAsset(id, payload);
   };
 
   const handleQuickUpdateAsset = async (
     id: number,
-    payload: { condition: ConditionLevel; conditionScore: number; status: ProjectStatus },
+    payload: {
+      condition: ConditionLevel;
+      conditionScore: number;
+      status: ProjectStatus;
+      waterStatus?: WaterSupplyStatus;
+      electricityStatus?: ElectricitySupplyStatus;
+    },
   ) => {
-    const res = await updateInfrastructure(id, payload);
-    setSnapshot(res.snapshot);
+    await updateAsset(id, payload);
   };
 
   const handleDeleteInfra = async (id: number) => {
-    const res = await deleteInfrastructure(id);
-    setSnapshot(res.snapshot);
+    await deleteAsset(id);
   };
+
+  const handleFetchLatestAssetFor3D = useCallback(
+    async (idOrCode: number | string) => {
+      const res = await fetchLatestAsset(idOrCode);
+      return res?.asset ?? null;
+    },
+    [fetchLatestAsset],
+  );
 
   const handleCreateWaste = async (payload: {
     wardName: string;
@@ -203,8 +224,7 @@ export default function App() {
     collectionCoveragePct: number;
     segregationScore: number;
   }) => {
-    const res = await createWasteRecord(payload);
-    setSnapshot(res.snapshot);
+    await addWasteRecord(payload);
   };
 
   const handleUpdateWaste = async (
@@ -221,23 +241,19 @@ export default function App() {
       >
     >,
   ) => {
-    const res = await updateWasteRecord(id, payload);
-    setSnapshot(res.snapshot);
+    await editWasteRecord(id, payload);
   };
 
   const handleAddBudget = async (payload: BudgetPayload) => {
-    const res = await createBudgetItem(payload);
-    setSnapshot(res.snapshot);
+    await addBudget(payload);
   };
 
   const handleDeleteBudget = async (id: number) => {
-    const res = await deleteBudgetItem(id);
-    setSnapshot(res.snapshot);
+    await removeBudget(id);
   };
 
   const handleUpdateAlertStatus = async (id: number, status: AlertStatus) => {
-    const res = await updateAlertStatus(id, status);
-    setSnapshot(res.snapshot);
+    await setAlertStatus(id, status);
   };
 
   const handleAskAI = async (payload: {
@@ -246,9 +262,7 @@ export default function App() {
     waterSimulation: WaterSimulationInput;
     reportMode?: boolean;
   }) => {
-    const res = await askVillageAssistant(payload);
-    setSnapshot(res.snapshot);
-    return { fallbackReason: res.fallbackReason };
+    return askAI(payload);
   };
 
   const handleSendScenarioToAI = useCallback((promptText: string) => {
@@ -271,26 +285,29 @@ export default function App() {
       >
     >,
   ) => {
-    const updated = await updateVillageProfile(payload);
-    setSnapshot(updated);
+    await updateVillage(payload);
   };
 
   const handleResetDemo = async () => {
-    const res = await resetDemoData();
-    setSnapshot(res.snapshot);
+    const next = await resetDemo();
     setWaterSimInput({
-      population: res.snapshot.village.totalPopulation,
-      consumptionPerPersonLpd: res.snapshot.village.perCapitaWaterLiters,
-      availableSupplyLpd: res.snapshot.village.dailyWaterSupplyLiters,
-      distributionLossPct: res.snapshot.village.distributionLossPct,
-      annualGrowthRatePct: res.snapshot.village.annualGrowthRatePct,
+      population: next.village.totalPopulation,
+      consumptionPerPersonLpd: next.village.perCapitaWaterLiters,
+      availableSupplyLpd: next.village.dailyWaterSupplyLiters,
+      distributionLossPct: next.village.distributionLossPct,
+      annualGrowthRatePct: next.village.annualGrowthRatePct,
     });
   };
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeSection);
   const criticalCount =
     snapshot?.infrastructure.filter(
-      (a) => a.condition === 'Critical' || a.priority === 'Urgent',
+      (a) =>
+        a.condition === 'Critical' ||
+        a.priority === 'Urgent' ||
+        a.waterStatus === 'Disconnected' ||
+        a.waterStatus === 'Shortage' ||
+        a.electricityStatus === 'Outage',
     ).length ?? 0;
   const openAlertsCount =
     snapshot?.alerts.filter((a) => a.status !== 'Resolved').length ?? 0;
@@ -330,10 +347,34 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Live SSE Synchronization Status Indicator */}
+            <div
+              data-testid="sync-connection-status"
+              data-connection-state={connectionStatus}
+              data-sync-version={syncVersion}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-mono whitespace-nowrap ${
+                connectionStatus === 'Connected'
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                  : connectionStatus === 'Reconnecting'
+                    ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
+                    : 'bg-rose-500/10 border-rose-500/40 text-rose-300'
+              }`}
+              title={`Real-time SQLite sync (${connectionStatus}, v${syncVersion})`}
+            >
+              {connectionStatus === 'Offline' ? (
+                <WifiOff className="h-3.5 w-3.5" />
+              ) : (
+                <Wifi className="h-3.5 w-3.5" />
+              )}
+              <span>{connectionStatus}</span>
+              <span className="text-[10px] opacity-75">v{syncVersion}</span>
+            </div>
+
             {openAlertsCount > 0 && (
               <button
                 type="button"
+                data-testid="header-alerts-btn"
                 onClick={() => setActiveSection('dashboard')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:border-rose-400/60 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors whitespace-nowrap"
               >
@@ -350,6 +391,24 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Non-blocking sync mutation error toast banner (optimistic rollback feedback) */}
+        {mutationError && (
+          <div
+            data-testid="sync-error-banner"
+            className="mx-4 sm:mx-8 mt-4 rounded-lg bg-rose-500/10 border border-rose-500/40 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-200"
+          >
+            <span>{mutationError}</span>
+            <button
+              type="button"
+              onClick={clearMutationError}
+              aria-label="Dismiss error"
+              className="rounded p-1 hover:bg-rose-500/20"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Main Workspace Canvas */}
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
@@ -371,7 +430,7 @@ export default function App() {
               <p className="text-sm text-slate-400">{error}</p>
               <button
                 type="button"
-                onClick={() => loadSnapshot(true)}
+                onClick={() => void refreshSnapshot(true)}
                 className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-400"
               >
                 <RefreshCw className="h-4 w-4" /> Retry Connection
@@ -395,6 +454,7 @@ export default function App() {
                   initialFocusAssetId={focus3DAssetId}
                   onClearInitialFocus={() => setFocus3DAssetId(null)}
                   onEditInRegistry={() => setActiveSection('infrastructure')}
+                  onFetchLatestAsset={handleFetchLatestAssetFor3D}
                   onQuickUpdateAsset={handleQuickUpdateAsset}
                   onToggleOutage={handleToggleOutage}
                 />
@@ -420,6 +480,8 @@ export default function App() {
                   simInput={waterSimInput}
                   onChangeSimInput={setWaterSimInput}
                   onApplyToBaseline={handleApplyWaterBaseline}
+                  onRunBackendSimulation={handleRunBackendWaterSim}
+                  onClearBackendSimulation={handleClearBackendWaterSim}
                   onUpdateStorage={handleUpdateStorage}
                   onSaveScenario={handleSaveScenario}
                   onDeleteScenario={handleDeleteScenario}

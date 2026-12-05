@@ -1,13 +1,18 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import {
-  HOUSE_PLOTS,
   LANDMARK_ANCHORS,
   PLAYGROUND_SPEC,
   resolveAssetAnchor,
+  resolveHouseVisualSpec,
   type HousePlotSpec,
 } from '../../lib/villageMasterPlan';
-import type { InfrastructureAsset } from '../../lib/types';
+import type {
+  ConditionLevel,
+  ElectricitySupplyStatus,
+  InfrastructureAsset,
+  WaterSupplyStatus,
+} from '../../lib/types';
 import type { VillageTextureSet } from './proceduralTextures';
 
 interface VillageBuildingsProps {
@@ -65,12 +70,15 @@ function useGableRoofGeometry(width: number, depth: number, ridgeHeight: number)
   return geo;
 }
 
-/** Individual Architectural Village House with yard, compound wall, door, framed windows, roof & optional rooftop solar */
-function VillageHouse({
+/** Individual Architectural Village House synced to a unique SQLite HOUSE-XXX record */
+const VillageHouse = memo(function VillageHouse({
   spec,
   textures,
   lightingMode,
   outageSimulated,
+  condition,
+  waterStatus,
+  electricityStatus,
   onSelect,
   onHover,
 }: {
@@ -78,6 +86,9 @@ function VillageHouse({
   textures: VillageTextureSet;
   lightingMode: 'day' | 'dusk';
   outageSimulated: boolean;
+  condition: ConditionLevel;
+  waterStatus: WaterSupplyStatus;
+  electricityStatus: ElectricitySupplyStatus;
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
@@ -87,11 +98,34 @@ function VillageHouse({
     ? textures.slateRoof
     : textures.terracottaRoof;
   const wallH = spec.height - 1.25;
-  // Houses with rooftop solar stay lit during simulated grid outage; grid-only houses go dark at dusk!
-  const litInDusk = isDusk && (!outageSimulated || spec.hasSolarRoof);
-  const winColor = litInDusk ? '#FDE68A' : isDusk ? '#263344' : '#5E85A8';
-  const winEmissive = litInDusk ? '#F59E0B' : '#1E3A5F';
-  const winIntensity = litInDusk ? 0.95 : 0.1;
+  const hasPowerOutage = electricityStatus === 'Outage' || (outageSimulated && !spec.hasSolarRoof);
+  const hasVoltageDrop = electricityStatus === 'Voltage Drop';
+  const litInDusk = isDusk && !hasPowerOutage;
+  const winColor = hasPowerOutage
+    ? '#1E293B'
+    : litInDusk
+      ? hasVoltageDrop
+        ? '#FCD34D'
+        : '#FDE68A'
+      : isDusk
+        ? '#263344'
+        : '#5E85A8';
+  const winEmissive = hasPowerOutage ? '#000000' : litInDusk ? '#F59E0B' : '#1E3A5F';
+  const winIntensity = hasPowerOutage ? 0 : litInDusk ? (hasVoltageDrop ? 0.45 : 0.95) : 0.1;
+  const waterBadgeColor =
+    waterStatus === 'Disconnected' || waterStatus === 'Shortage'
+      ? '#EF4444'
+      : waterStatus === 'Low Pressure'
+        ? '#F59E0B'
+        : '#38BDF8';
+  const elecBadgeColor =
+    hasPowerOutage
+      ? '#EF4444'
+      : hasVoltageDrop
+        ? '#F59E0B'
+        : condition === 'Critical'
+          ? '#EF4444'
+          : '#10B981';
 
   return (
     <group
@@ -231,9 +265,37 @@ function VillageHouse({
           <meshStandardMaterial map={textures.solarPanel} roughness={0.28} metalness={0.42} />
         </mesh>
       )}
+
+      {/* Compact Rooftop Utility Status Telemetry Nodes (Water tanklet + Power indicator) */}
+      {(waterStatus !== 'Available' || hasPowerOutage || hasVoltageDrop) && (
+        <group position={[0, 0.38 + wallH + 1.85, 0]}>
+          {waterStatus !== 'Available' && (
+            <mesh position={[-0.55, 0, 0]}>
+              <cylinderGeometry args={[0.24, 0.24, 0.44, 10]} />
+              <meshStandardMaterial
+                color={waterBadgeColor}
+                emissive={waterBadgeColor}
+                emissiveIntensity={0.85}
+                roughness={0.25}
+              />
+            </mesh>
+          )}
+          {(hasPowerOutage || hasVoltageDrop) && (
+            <mesh position={[0.55, 0, 0]}>
+              <sphereGeometry args={[0.26, 10, 10]} />
+              <meshStandardMaterial
+                color={elecBadgeColor}
+                emissive={elecBadgeColor}
+                emissiveIntensity={1.0}
+                roughness={0.25}
+              />
+            </mesh>
+          )}
+        </group>
+      )}
     </group>
   );
-}
+});
 
 /** Smart Village School + Adjacent Fenced Sports Playground (EDU-01) */
 function SmartSchoolCampus({
@@ -247,7 +309,7 @@ function SmartSchoolCampus({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'EDU-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'SCHOOL-001')!;
   const roofMain = useGableRoofGeometry(17.6, 7.6, 2.0);
   const roofWing = useGableRoofGeometry(6.8, 7.4, 1.7);
   const isDusk = lightingMode === 'dusk';
@@ -417,7 +479,7 @@ function PrimaryHealthCenter({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'HLT-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'HOSPITAL-001')!;
   const isDusk = lightingMode === 'dusk';
   const winColor = isDusk ? '#E0F2FE' : '#5A89AD';
   const winEmissive = isDusk ? '#38BDF8' : '#0E4A6E';
@@ -621,7 +683,7 @@ function GramPanchayatHub({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'CIV-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'PANCHAYAT-001')!;
   const isDusk = lightingMode === 'dusk';
 
   return (
@@ -741,7 +803,7 @@ function ElevatedWaterTower({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WTR-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WATER-TANK-001')!;
   const clampedFill = Math.max(0.15, Math.min(1, waterLevelPct / 100));
   const gaugeHeight = 3.4 * clampedFill;
   const gaugeColor = waterLevelPct < 78 ? '#EF4444' : waterLevelPct < 92 ? '#0EA5E9' : '#10B981';
@@ -866,7 +928,7 @@ function WaterTreatmentFacility({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WTR-02')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'TREATMENT-001')!;
 
   return (
     <group
@@ -966,7 +1028,7 @@ function CommunitySolarPlant({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'ENG-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'SOLAR-001')!;
   const rows = [-4.6, -1.6, 1.4, 4.4];
   const cols = [-6.8, -2.8, 1.2, 5.2];
 
@@ -1064,7 +1126,7 @@ function TransformerSubstation({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'ELC-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'TRANSFORMER-001')!;
   const statusColor = outageSimulated ? '#EF4444' : '#F59E0B';
 
   return (
@@ -1155,7 +1217,7 @@ function WasteCompostingCenter({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WST-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WASTE-001')!;
   return (
     <group
       position={[anchor.x, 0, anchor.z]}
@@ -1228,7 +1290,7 @@ function StormwaterDrainageBasin({
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
-  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'DRN-01')!;
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'DRAINAGE-001')!;
   return (
     <group
       position={[anchor.x, 0, anchor.z]}
@@ -1343,93 +1405,131 @@ export function VillageBuildings({
   onHoverAssetCode,
 }: VillageBuildingsProps) {
   const knownCodes = useMemo(() => new Set(LANDMARK_ANCHORS.map((a) => a.assetCode)), []);
+  const assetByCode = useMemo(() => {
+    const map = new Map<string, InfrastructureAsset>();
+    assets.forEach((a) => map.set(a.code, a));
+    return map;
+  }, [assets]);
+
+  const housingAssets = useMemo(
+    () => assets.filter((a) => a.category === 'housing'),
+    [assets],
+  );
   const customAssets = useMemo(
-    () => assets.filter((a) => !knownCodes.has(a.code)),
+    () => assets.filter((a) => !knownCodes.has(a.code) && a.category !== 'housing'),
     [assets, knownCodes],
   );
 
+  const transformerAsset = assetByCode.get('TRANSFORMER-001');
+  const transformerOutage =
+    outageSimulated || transformerAsset?.electricityStatus === 'Outage';
+
   return (
     <group name="village-architecture">
-      {/* 16 Organized Residential Houses across NW & SW Neighborhoods */}
+      {/* Individual SQLite-Backed Residential Houses (HOUSE-001..HOUSE-016 + newly added houses) */}
       <group name="residential-neighborhoods">
-        {HOUSE_PLOTS.map((plot) => (
-          <VillageHouse
-            key={plot.id}
-            spec={plot}
-            textures={textures}
-            lightingMode={lightingMode}
-            outageSimulated={outageSimulated}
-            onSelect={() => onSelectAssetCode('HSG-01')}
-            onHover={(h) => onHoverAssetCode(h ? 'HSG-01' : null)}
-          />
-        ))}
+        {housingAssets.map((asset, idx) => {
+          const spec = resolveHouseVisualSpec(asset, idx);
+          return (
+            <VillageHouse
+              key={asset.code}
+              spec={spec}
+              textures={textures}
+              lightingMode={lightingMode}
+              outageSimulated={outageSimulated}
+              condition={asset.condition}
+              waterStatus={asset.waterStatus}
+              electricityStatus={asset.electricityStatus}
+              onSelect={() => onSelectAssetCode(asset.code)}
+              onHover={(h) => onHoverAssetCode(h ? asset.code : null)}
+            />
+          );
+        })}
       </group>
 
-      {/* Civic & Institutional Core */}
-      <SmartSchoolCampus
-        textures={textures}
-        lightingMode={lightingMode}
-        onSelect={() => onSelectAssetCode('EDU-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'EDU-01' : null)}
-      />
+      {/* Civic & Institutional Core (rendered strictly if present in SQLite) */}
+      {assetByCode.has('SCHOOL-001') && (
+        <SmartSchoolCampus
+          textures={textures}
+          lightingMode={lightingMode}
+          onSelect={() => onSelectAssetCode('SCHOOL-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'SCHOOL-001' : null)}
+        />
+      )}
 
-      <PrimaryHealthCenter
-        textures={textures}
-        lightingMode={lightingMode}
-        onSelect={() => onSelectAssetCode('HLT-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'HLT-01' : null)}
-      />
+      {assetByCode.has('HOSPITAL-001') && (
+        <PrimaryHealthCenter
+          textures={textures}
+          lightingMode={lightingMode}
+          onSelect={() => onSelectAssetCode('HOSPITAL-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'HOSPITAL-001' : null)}
+        />
+      )}
 
-      <GramPanchayatHub
-        textures={textures}
-        lightingMode={lightingMode}
-        onSelect={() => onSelectAssetCode('CIV-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'CIV-01' : null)}
-      />
+      {assetByCode.has('PANCHAYAT-001') && (
+        <GramPanchayatHub
+          textures={textures}
+          lightingMode={lightingMode}
+          onSelect={() => onSelectAssetCode('PANCHAYAT-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'PANCHAYAT-001' : null)}
+        />
+      )}
 
       {/* Water, Energy, Drainage & Waste Utility Facilities */}
-      <ElevatedWaterTower
-        textures={textures}
-        waterLevelPct={waterLevelPct}
-        onSelect={() => onSelectAssetCode('WTR-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'WTR-01' : null)}
-      />
+      {assetByCode.has('WATER-TANK-001') && (
+        <ElevatedWaterTower
+          textures={textures}
+          waterLevelPct={waterLevelPct}
+          onSelect={() => onSelectAssetCode('WATER-TANK-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'WATER-TANK-001' : null)}
+        />
+      )}
 
-      <WaterTreatmentFacility
-        textures={textures}
-        onSelect={() => onSelectAssetCode('WTR-02')}
-        onHover={(h) => onHoverAssetCode(h ? 'WTR-02' : null)}
-      />
+      {assetByCode.has('TREATMENT-001') && (
+        <WaterTreatmentFacility
+          textures={textures}
+          onSelect={() => onSelectAssetCode('TREATMENT-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'TREATMENT-001' : null)}
+        />
+      )}
 
-      <CommunitySolarPlant
-        textures={textures}
-        onSelect={() => onSelectAssetCode('ENG-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'ENG-01' : null)}
-      />
+      {assetByCode.has('SOLAR-001') && (
+        <CommunitySolarPlant
+          textures={textures}
+          onSelect={() => onSelectAssetCode('SOLAR-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'SOLAR-001' : null)}
+        />
+      )}
 
-      <TransformerSubstation
-        textures={textures}
-        outageSimulated={outageSimulated}
-        onSelect={() => onSelectAssetCode('ELC-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'ELC-01' : null)}
-      />
+      {assetByCode.has('TRANSFORMER-001') && (
+        <TransformerSubstation
+          textures={textures}
+          outageSimulated={transformerOutage}
+          onSelect={() => onSelectAssetCode('TRANSFORMER-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'TRANSFORMER-001' : null)}
+        />
+      )}
 
-      <WasteCompostingCenter
-        textures={textures}
-        onSelect={() => onSelectAssetCode('WST-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'WST-01' : null)}
-      />
+      {assetByCode.has('WASTE-001') && (
+        <WasteCompostingCenter
+          textures={textures}
+          onSelect={() => onSelectAssetCode('WASTE-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'WASTE-001' : null)}
+        />
+      )}
 
-      <StormwaterDrainageBasin
-        textures={textures}
-        onSelect={() => onSelectAssetCode('DRN-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'DRN-01' : null)}
-      />
+      {assetByCode.has('DRAINAGE-001') && (
+        <StormwaterDrainageBasin
+          textures={textures}
+          onSelect={() => onSelectAssetCode('DRAINAGE-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'DRAINAGE-001' : null)}
+        />
+      )}
 
-      {/* Any Custom Assets Added via Infrastructure CRUD */}
+      {/* Any Custom Non-Housing Assets Added via Infrastructure CRUD */}
       {customAssets.map((asset, idx) => (
         <CustomAssetPavilion
-          key={asset.id}
+          key={asset.code}
           asset={asset}
           index={idx}
           textures={textures}

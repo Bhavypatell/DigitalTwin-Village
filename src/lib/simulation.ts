@@ -639,12 +639,13 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
   const wasteSim = runWasteAnalysis(village, wasteRecords);
   const budget = summarizeBudget(budgetItems);
 
-  const findAsset = (code: string) => infrastructure.find((a) => a.code === code) ?? null;
+  const findAsset = (...codes: string[]) =>
+    infrastructure.find((a) => codes.includes(a.code)) ?? null;
   const alerts: EvaluatedSmartAlert[] = [];
 
   // 1. Low water storage
   if (storage.isLowStorage) {
-    const esr = findAsset('WTR-01');
+    const esr = findAsset('WATER-TANK-001', 'WTR-01');
     alerts.push({
       code: 'ALT-WATER-STORAGE',
       title: 'Low Elevated Water Tank Reserve',
@@ -652,13 +653,13 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: storage.storageFillPct < 35 ? 'Critical' : 'Warning',
       category: 'Water',
       relatedAssetId: esr?.id ?? null,
-      relatedAssetCode: esr?.code ?? 'WTR-01',
+      relatedAssetCode: esr?.code ?? 'WATER-TANK-001',
     });
   }
 
-  // 2. Water shortage
+  // 2. Water shortage (baseline)
   if (waterSim.dailyShortageLpd > 0) {
-    const esr = findAsset('WTR-01');
+    const esr = findAsset('WATER-TANK-001', 'WTR-01');
     alerts.push({
       code: 'ALT-WATER-SHORTAGE',
       title: `Daily Water Supply Deficit (${waterSim.dailyShortageLpd.toLocaleString()} L/day)`,
@@ -666,13 +667,31 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: waterSim.waterAvailabilityPct < 82 ? 'Critical' : 'Warning',
       category: 'Water',
       relatedAssetId: esr?.id ?? null,
-      relatedAssetCode: esr?.code ?? 'WTR-01',
+      relatedAssetCode: esr?.code ?? 'WATER-TANK-001',
     });
+  }
+
+  // 2b. Active backend water shortage simulation alert
+  const activeSim = snapshot.activeWaterSimulation;
+  if (activeSim && activeSim.simulationType === 'water') {
+    const simOut = activeSim.outputs as Partial<WaterSimulationResult>;
+    if (typeof simOut.dailyShortageLpd === 'number' && simOut.dailyShortageLpd > 0) {
+      const esr = findAsset('WATER-TANK-001', 'WTR-01');
+      alerts.push({
+        code: 'ALT-SIM-WATER-SHORTAGE',
+        title: `Simulated Water Shortage (${Math.round(simOut.dailyShortageLpd).toLocaleString()} L/day) — ${activeSim.label}`,
+        detail: `Active backend simulation projects ${simOut.waterAvailabilityPct ?? 0}% availability (${simOut.stressCategory ?? 'Stressed'}). Simulated value — distinct from measured baseline.`,
+        severity: (simOut.waterAvailabilityPct ?? 100) < 80 ? 'Critical' : 'Warning',
+        category: 'Simulation',
+        relatedAssetId: esr?.id ?? null,
+        relatedAssetCode: esr?.code ?? 'WATER-TANK-001',
+      });
+    }
   }
 
   // 3. Electricity outage or shortage
   if (elecSim.outageActive) {
-    const tx = findAsset('ELC-01') ?? findAsset('ENG-01');
+    const tx = findAsset('TRANSFORMER-001', 'ELC-01', 'SOLAR-001', 'ENG-01');
     alerts.push({
       code: 'ALT-ELEC-OUTAGE',
       title: 'Active 11kV Grid Power Outage Simulated',
@@ -680,10 +699,10 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: 'Critical',
       category: 'Electricity',
       relatedAssetId: tx?.id ?? null,
-      relatedAssetCode: tx?.code ?? 'ELC-01',
+      relatedAssetCode: tx?.code ?? 'TRANSFORMER-001',
     });
   } else if (elecSim.shortageKwh > 0 || elecSim.overloadedTransformers > 0) {
-    const tx = findAsset('ELC-01') ?? findAsset('ENG-01');
+    const tx = findAsset('TRANSFORMER-001', 'ELC-01', 'SOLAR-001', 'ENG-01');
     alerts.push({
       code: 'ALT-ELEC-STRESS',
       title:
@@ -694,7 +713,7 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: elecSim.shortageKwh > 250 || elecSim.peakTransformerLoadPct >= 92 ? 'Critical' : 'Warning',
       category: 'Electricity',
       relatedAssetId: tx?.id ?? null,
-      relatedAssetCode: tx?.code ?? 'ELC-01',
+      relatedAssetCode: tx?.code ?? 'TRANSFORMER-001',
     });
   }
 
@@ -706,6 +725,36 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       detail: `${asset.code} scored ${asset.conditionScore}/100 (${asset.status}). ${asset.notes || 'Immediate field inspection required.'}`,
       severity: 'Critical',
       category: 'Infrastructure',
+      relatedAssetId: asset.id,
+      relatedAssetCode: asset.code,
+    });
+  }
+
+  // 4b. Per-asset water supply disruptions (synced from SQLite waterStatus)
+  for (const asset of infrastructure.filter(
+    (a) => a.waterStatus === 'Shortage' || a.waterStatus === 'Disconnected',
+  )) {
+    alerts.push({
+      code: `ALT-WATER-${asset.code}`,
+      title: `Water ${asset.waterStatus}: ${asset.code} (${asset.name})`,
+      detail: `${asset.code} in ${asset.wardName || 'Village Zone'} reports water status "${asset.waterStatus}". Dispatch water valve inspection crew.`,
+      severity: asset.waterStatus === 'Disconnected' ? 'Critical' : 'Warning',
+      category: 'Water',
+      relatedAssetId: asset.id,
+      relatedAssetCode: asset.code,
+    });
+  }
+
+  // 4c. Per-asset electricity supply disruptions (synced from SQLite electricityStatus)
+  for (const asset of infrastructure.filter(
+    (a) => a.electricityStatus === 'Outage' || a.electricityStatus === 'Voltage Drop',
+  )) {
+    alerts.push({
+      code: `ALT-ELEC-${asset.code}`,
+      title: `Electricity ${asset.electricityStatus}: ${asset.code} (${asset.name})`,
+      detail: `${asset.code} in ${asset.wardName || 'Village Zone'} reports electricity status "${asset.electricityStatus}". Inspect service drop and feeder phase.`,
+      severity: asset.electricityStatus === 'Outage' ? 'Critical' : 'Warning',
+      category: 'Electricity',
       relatedAssetId: asset.id,
       relatedAssetCode: asset.code,
     });
@@ -732,7 +781,7 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
 
   // 6. Excessive waste generation / overloaded ward
   if (wasteSim.excessiveWasteAlert) {
-    const wasteAsset = findAsset('WST-01');
+    const wasteAsset = findAsset('WASTE-001', 'WST-01');
     alerts.push({
       code: 'ALT-WASTE-LOAD',
       title: 'Excessive Unsegregated Waste Load Detected',
@@ -744,7 +793,7 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: wasteSim.overloadedWards.length >= 2 ? 'Critical' : 'Warning',
       category: 'Waste',
       relatedAssetId: wasteAsset?.id ?? null,
-      relatedAssetCode: wasteAsset?.code ?? 'WST-01',
+      relatedAssetCode: wasteAsset?.code ?? 'WASTE-001',
     });
   }
 
@@ -752,7 +801,7 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
   const allocated = village.allocatedBudgetInr || 11000000;
   if (budget.totalCostInr > allocated) {
     const overrun = budget.totalCostInr - allocated;
-    const civic = findAsset('CIV-01');
+    const civic = findAsset('PANCHAYAT-001', 'CIV-01');
     alerts.push({
       code: 'ALT-BUDGET-OVERRUN',
       title: `Development Budget Overrun (+₹${Math.round(overrun).toLocaleString('en-IN')})`,
@@ -760,7 +809,7 @@ export function evaluateSmartAlerts(snapshot: VillageSnapshot): EvaluatedSmartAl
       severity: overrun > allocated * 0.18 ? 'Critical' : 'Warning',
       category: 'Budget',
       relatedAssetId: civic?.id ?? null,
-      relatedAssetCode: civic?.code ?? 'CIV-01',
+      relatedAssetCode: civic?.code ?? 'PANCHAYAT-001',
     });
   }
 
@@ -929,15 +978,25 @@ export function compareScenarios(scenarios: VillageSnapshot['scenarios']): Array
 }
 
 export function computeVillageKPIs(snapshot: VillageSnapshot) {
-  const { village, infrastructure, developmentProjects, wasteRecords, alerts } = snapshot;
+  const { village, infrastructure, developmentProjects, wasteRecords, alerts, activeWaterSimulation } = snapshot;
 
-  const waterSim = runWaterSimulation({
+  const baselineWaterSim = runWaterSimulation({
     population: village.totalPopulation,
     consumptionPerPersonLpd: village.perCapitaWaterLiters,
     availableSupplyLpd: village.dailyWaterSupplyLiters,
     distributionLossPct: village.distributionLossPct,
     annualGrowthRatePct: village.annualGrowthRatePct,
   });
+
+  const activeSimulatedWater: WaterSimulationResult | null =
+    activeWaterSimulation && activeWaterSimulation.simulationType === 'water'
+      ? (activeWaterSimulation.outputs as WaterSimulationResult)
+      : null;
+
+  // Use active backend simulation result when present (explicitly flagged via isWaterSimulated), otherwise measured/demo baseline
+  const waterSim = activeSimulatedWater ?? baselineWaterSim;
+  const isWaterSimulated = Boolean(activeSimulatedWater);
+
   const storage = computeWaterStorageMetrics(village, waterSim);
   const elecSim = runElectricitySimulation(buildDefaultElectricityInput(snapshot));
   const wasteSim = runWasteAnalysis(village, wasteRecords);
@@ -969,6 +1028,14 @@ export function computeVillageKPIs(snapshot: VillageSnapshot) {
     (a) => a.condition === 'Critical' || a.priority === 'Urgent',
   ).length;
 
+  const housesCount = infrastructure.filter((a) => a.category === 'housing').length;
+  const waterDisruptedAssetsCount = infrastructure.filter(
+    (a) => a.waterStatus === 'Shortage' || a.waterStatus === 'Disconnected' || a.waterStatus === 'Low Pressure',
+  ).length;
+  const electricityDisruptedAssetsCount = infrastructure.filter(
+    (a) => a.electricityStatus === 'Outage' || a.electricityStatus === 'Voltage Drop',
+  ).length;
+
   const openAlertsCount = alerts.filter((a) => a.status !== 'Resolved').length;
   const openCriticalAlertsCount = alerts.filter(
     (a) => a.status !== 'Resolved' && a.severity === 'Critical',
@@ -986,6 +1053,11 @@ export function computeVillageKPIs(snapshot: VillageSnapshot) {
     totalPopulation: village.totalPopulation,
     totalHouseholds: village.totalHouseholds,
     totalInfrastructureCount: infrastructure.length,
+    housesCount,
+    waterDisruptedAssetsCount,
+    electricityDisruptedAssetsCount,
+    isWaterSimulated,
+    activeWaterSimulationLabel: activeWaterSimulation?.label ?? null,
     waterAvailabilityPct: waterSim.waterAvailabilityPct,
     waterStressCategory: waterSim.stressCategory,
     waterStoragePct: storage.storageFillPct,
@@ -1009,6 +1081,7 @@ export function computeVillageKPIs(snapshot: VillageSnapshot) {
     developmentScore,
     villageDevelopmentScore: developmentScore,
     waterSim,
+    baselineWaterSim,
     elecSim,
     wasteSim,
     storage,

@@ -56,28 +56,32 @@ test('No building or house intersects any road corridor or central roundabout', 
   }
 });
 
-test('Residential neighborhoods contain 16 organized houses across NW and SW wards', () => {
+test('Residential neighborhoods contain 16 organized houses with canonical HOUSE-001..HOUSE-016 IDs', () => {
   const nw = HOUSE_PLOTS.filter((h) => h.ward === 'NW');
   const sw = HOUSE_PLOTS.filter((h) => h.ward === 'SW');
   assert.equal(nw.length, 8);
   assert.equal(sw.length, 8);
+  const houseIds = new Set(HOUSE_PLOTS.map((h) => h.id));
+  for (let i = 1; i <= 16; i++) {
+    const code = `HOUSE-${String(i).padStart(3, '0')}`;
+    assert.ok(houseIds.has(code), `Missing canonical house plot ${code}`);
+  }
 });
 
-test('All 13 core SQLite infrastructure asset codes map to dedicated 3D landmarks', () => {
+test('All 12 core SQLite non-housing infrastructure asset codes map to dedicated 3D landmarks', () => {
   const expectedCodes = [
-    'WTR-01',
-    'WTR-02',
-    'EDU-01',
-    'HLT-01',
-    'CIV-01',
-    'ENG-01',
-    'ELC-01',
-    'WST-01',
-    'DRN-01',
-    'HSG-01',
-    'AGR-01',
-    'RDS-01',
-    'ENG-02',
+    'WATER-TANK-001',
+    'TREATMENT-001',
+    'SCHOOL-001',
+    'HOSPITAL-001',
+    'PANCHAYAT-001',
+    'SOLAR-001',
+    'TRANSFORMER-001',
+    'WASTE-001',
+    'DRAINAGE-001',
+    'FARM-001',
+    'ROAD-001',
+    'STREETLIGHT-001',
   ];
   const anchorCodes = new Set(LANDMARK_ANCHORS.map((a) => a.assetCode));
   for (const code of expectedCodes) {

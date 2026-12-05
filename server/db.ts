@@ -3,9 +3,12 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { evaluateSmartAlerts } from '../src/lib/simulation';
 import type {
+  ActiveSimulationRecord,
   AIRecommendationRecord,
+  AssetCategory,
   BudgetItem,
   DevelopmentProject,
+  ElectricitySupplyStatus,
   EnergyResource,
   HouseholdWardRecord,
   InfrastructureAsset,
@@ -17,6 +20,7 @@ import type {
   VillageSnapshot,
   WasteRecord,
   WaterResource,
+  WaterSupplyStatus,
 } from '../src/lib/types';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -25,6 +29,175 @@ const DB_PATH = process.env.SQLITE_DB_PATH
   : path.join(DATA_DIR, 'digitaltwin_village.sqlite');
 
 let dbInstance: DatabaseSync | null = null;
+let txDepth = 0;
+
+/** Canonical migration mapping from legacy demo codes to persistent standard Digital Twin IDs */
+const LEGACY_CODE_MIGRATIONS: ReadonlyArray<[string, string]> = [
+  ['WTR-01', 'WATER-TANK-001'],
+  ['WTR-02', 'TREATMENT-001'],
+  ['EDU-01', 'SCHOOL-001'],
+  ['HLT-01', 'HOSPITAL-001'],
+  ['CIV-01', 'PANCHAYAT-001'],
+  ['ENG-01', 'SOLAR-001'],
+  ['ELC-01', 'TRANSFORMER-001'],
+  ['WST-01', 'WASTE-001'],
+  ['DRN-01', 'DRAINAGE-001'],
+  ['AGR-01', 'FARM-001'],
+  ['RDS-01', 'ROAD-001'],
+  ['ENG-02', 'STREETLIGHT-001'],
+];
+
+/** 16 Master-Plan Individual Houses (HOUSE-001 .. HOUSE-016) stored authoritatively in SQLite */
+interface SeedHouseDef {
+  code: string;
+  name: string;
+  wardName: string;
+  occupants: number;
+  hasSolarRoof: boolean;
+  waterStatus: WaterSupplyStatus;
+  electricityStatus: ElectricitySupplyStatus;
+  condition: InfrastructureAsset['condition'];
+  conditionScore: number;
+  priority: InfrastructureAsset['priority'];
+  status: InfrastructureAsset['status'];
+  sceneX: number;
+  sceneZ: number;
+  latitude: number;
+  longitude: number;
+  notes: string;
+}
+
+const SEED_HOUSES: SeedHouseDef[] = [
+  { code: 'HOUSE-001', name: 'Patel Residence (NW Plot 1)', wardName: 'Ward 1 — Central Square', occupants: 5, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Optimal', conditionScore: 91, priority: 'Low', status: 'Operational', sceneX: -18.8, sceneZ: -11.4, latitude: 22.5651, longitude: 72.9277, notes: 'Piped water active, 2 kW net-metered rooftop solar connected.' },
+  { code: 'HOUSE-002', name: 'Desai Residence (NW Plot 2)', wardName: 'Ward 1 — Central Square', occupants: 4, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 84, priority: 'Low', status: 'Operational', sceneX: -10.8, sceneZ: -11.4, latitude: 22.5651, longitude: 72.9282, notes: 'Standard municipal piped water and 230V residential feeder active.' },
+  { code: 'HOUSE-003', name: 'Mehta Residence (NW Plot 3)', wardName: 'Ward 2 — North School Quarter', occupants: 5, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Optimal', conditionScore: 89, priority: 'Low', status: 'Operational', sceneX: -35.2, sceneZ: -11.4, latitude: 22.5651, longitude: 72.9267, notes: 'Solar rooftop active with smart water sub-meter.' },
+  { code: 'HOUSE-004', name: 'Shah Residence (NW Plot 4)', wardName: 'Ward 2 — North School Quarter', occupants: 4, hasSolarRoof: false, waterStatus: 'Low Pressure', electricityStatus: 'Connected', condition: 'Good', conditionScore: 78, priority: 'Medium', status: 'Operational', sceneX: -43.5, sceneZ: -11.4, latitude: 22.5651, longitude: 72.9261, notes: 'Tail-end pipe pressure drops during 7–9 AM peak draw.' },
+  { code: 'HOUSE-005', name: 'Raval Residence (NW Plot 5)', wardName: 'Ward 2 — North School Quarter', occupants: 5, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 85, priority: 'Low', status: 'Operational', sceneX: -35.2, sceneZ: -27.2, latitude: 22.5660, longitude: 72.9267, notes: 'Courtyard rainwater recharge pit connected.' },
+  { code: 'HOUSE-006', name: 'Joshi Residence (NW Plot 6)', wardName: 'Ward 2 — North School Quarter', occupants: 4, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 81, priority: 'Low', status: 'Operational', sceneX: -43.5, sceneZ: -27.2, latitude: 22.5660, longitude: 72.9261, notes: 'Standard piped supply and smart energy meter active.' },
+  { code: 'HOUSE-007', name: 'Solanki Residence (NW Plot 7)', wardName: 'Ward 2 — North School Quarter', occupants: 6, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 80, priority: 'Low', status: 'Operational', sceneX: -35.2, sceneZ: -35.4, latitude: 22.5665, longitude: 72.9267, notes: 'Close to North ESR feeder; steady water head.' },
+  { code: 'HOUSE-008', name: 'Parmar Residence (NW Plot 8)', wardName: 'Ward 2 — North School Quarter', occupants: 5, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Solar Backup', condition: 'Optimal', conditionScore: 90, priority: 'Low', status: 'Operational', sceneX: -43.5, sceneZ: -35.4, latitude: 22.5665, longitude: 72.9261, notes: 'Hybrid solar inverter keeps essentials online during grid voltage dips.' },
+  { code: 'HOUSE-009', name: 'Chauhan Residence (SW Plot 1)', wardName: 'Ward 4 — South Solar Colony', occupants: 5, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Optimal', conditionScore: 92, priority: 'Low', status: 'Operational', sceneX: -18.8, sceneZ: 11.4, latitude: 22.5638, longitude: 72.9277, notes: 'South Solar Colony model residence with net metering.' },
+  { code: 'HOUSE-010', name: 'Bhatt Residence (SW Plot 2)', wardName: 'Ward 4 — South Solar Colony', occupants: 4, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 83, priority: 'Low', status: 'Operational', sceneX: -10.8, sceneZ: 11.4, latitude: 22.5638, longitude: 72.9282, notes: 'Connected to South main water line and LED street grid.' },
+  { code: 'HOUSE-011', name: 'Trivedi Residence (SW Plot 3)', wardName: 'Ward 3 — East Canal Belt', occupants: 5, hasSolarRoof: true, waterStatus: 'Low Pressure', electricityStatus: 'Connected', condition: 'Moderate', conditionScore: 71, priority: 'Medium', status: 'Operational', sceneX: -35.2, sceneZ: 11.4, latitude: 22.5638, longitude: 72.9267, notes: 'Scheduled for HDPE branch pressure booster retrofit.' },
+  { code: 'HOUSE-012', name: 'Vaghela Residence (SW Plot 4)', wardName: 'Ward 3 — East Canal Belt', occupants: 6, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 79, priority: 'Low', status: 'Operational', sceneX: -43.5, sceneZ: 11.4, latitude: 22.5638, longitude: 72.9261, notes: 'Metered tap connection active.' },
+  { code: 'HOUSE-013', name: 'Kulkarni Residence (SW Plot 5)', wardName: 'Ward 4 — South Solar Colony', occupants: 4, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Optimal', conditionScore: 88, priority: 'Low', status: 'Operational', sceneX: -35.2, sceneZ: 27.2, latitude: 22.5629, longitude: 72.9267, notes: 'Solar rooftop and greywater kitchen garden reuse active.' },
+  { code: 'HOUSE-014', name: 'Nayak Residence (SW Plot 6)', wardName: 'Ward 4 — South Solar Colony', occupants: 5, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 82, priority: 'Low', status: 'Operational', sceneX: -43.5, sceneZ: 27.2, latitude: 22.5629, longitude: 72.9261, notes: 'Connected to SW lane distribution main.' },
+  { code: 'HOUSE-015', name: 'Jadeja Residence (SW Plot 7)', wardName: 'Ward 4 — South Solar Colony', occupants: 5, hasSolarRoof: false, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Good', conditionScore: 80, priority: 'Low', status: 'Operational', sceneX: -35.2, sceneZ: 35.4, latitude: 22.5624, longitude: 72.9267, notes: 'Adjacent to SW community park; clean drainage hookup.' },
+  { code: 'HOUSE-016', name: 'Gohil Residence (SW Plot 8)', wardName: 'Ward 4 — South Solar Colony', occupants: 4, hasSolarRoof: true, waterStatus: 'Available', electricityStatus: 'Connected', condition: 'Optimal', conditionScore: 89, priority: 'Low', status: 'Operational', sceneX: -43.5, sceneZ: 35.4, latitude: 22.5624, longitude: 72.9261, notes: 'Solar rooftop array with smart bi-directional meter.' },
+];
+
+/** Guaranteed non-overlapping grass expansion coordinates for dynamically created houses & assets */
+const EXPANSION_PLOT_SLOTS: ReadonlyArray<{ sceneX: number; sceneZ: number; lat: number; lng: number; wardName: string }> = [
+  { sceneX: 28.5, sceneZ: -11.5, lat: 22.5651, lng: 72.9306, wardName: 'Ward 1 — Central Square' },
+  { sceneX: -12.5, sceneZ: 47.0, lat: 22.5618, lng: 72.9280, wardName: 'Ward 4 — South Solar Colony' },
+  { sceneX: -34.5, sceneZ: 47.0, lat: 22.5618, lng: 72.9267, wardName: 'Ward 4 — South Solar Colony' },
+  { sceneX: 47.5, sceneZ: 47.0, lat: 22.5618, lng: 72.9322, wardName: 'Ward 3 — East Canal Belt' },
+  { sceneX: 22.0, sceneZ: 47.0, lat: 22.5618, lng: 72.9302, wardName: 'Ward 4 — South Solar Colony' },
+  { sceneX: 47.5, sceneZ: -40.0, lat: 22.5668, lng: 72.9322, wardName: 'Ward 2 — North School Quarter' },
+  { sceneX: -52.5, sceneZ: -11.4, lat: 22.5651, lng: 72.9255, wardName: 'Ward 2 — North School Quarter' },
+  { sceneX: -52.5, sceneZ: 11.4, lat: 22.5638, lng: 72.9255, wardName: 'Ward 3 — East Canal Belt' },
+  { sceneX: -52.5, sceneZ: 27.2, lat: 22.5629, lng: 72.9255, wardName: 'Ward 4 — South Solar Colony' },
+  { sceneX: -52.5, sceneZ: -27.2, lat: 22.5660, lng: 72.9255, wardName: 'Ward 2 — North School Quarter' },
+];
+
+export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  const isOuter = txDepth === 0;
+  txDepth += 1;
+  if (isOuter) {
+    db.exec('BEGIN IMMEDIATE');
+  }
+  try {
+    const result = fn();
+    if (isOuter) {
+      db.exec('COMMIT');
+    }
+    return result;
+  } catch (err) {
+    if (isOuter) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore secondary rollback error
+      }
+    }
+    throw err;
+  } finally {
+    txDepth -= 1;
+  }
+}
+
+export function bumpSyncVersion(db: DatabaseSync, villageId: number): number {
+  const now = new Date().toISOString();
+  db.prepare('UPDATE villages SET sync_version = COALESCE(sync_version, 1) + 1, updated_at = ? WHERE id = ?').run(
+    now,
+    villageId,
+  );
+  const row = db.prepare('SELECT sync_version FROM villages WHERE id = ?').get(villageId) as { sync_version: number } | undefined;
+  return Number(row?.sync_version ?? 1);
+}
+
+export function getCurrentSyncVersion(): number {
+  const db = getDb();
+  const row = db.prepare('SELECT sync_version FROM villages ORDER BY id ASC LIMIT 1').get() as
+    | { sync_version: number }
+    | undefined;
+  return Number(row?.sync_version ?? 1);
+}
+
+export function allocateExpansionSlot(
+  db: DatabaseSync,
+  villageId: number,
+): { sceneX: number; sceneZ: number; lat: number; lng: number; wardName: string } {
+  const existing = db
+    .prepare('SELECT scene_x, scene_z FROM infrastructure WHERE village_id = ?')
+    .all(villageId) as Array<{ scene_x: number; scene_z: number }>;
+
+  for (const slot of EXPANSION_PLOT_SLOTS) {
+    const occupied = existing.some(
+      (r) => Math.hypot(Number(r.scene_x) - slot.sceneX, Number(r.scene_z) - slot.sceneZ) < 5.2,
+    );
+    if (!occupied) return slot;
+  }
+  const fallbackIndex = existing.length;
+  const x = -52 + (fallbackIndex % 6) * 8.5;
+  const z = 52;
+  return {
+    sceneX: x,
+    sceneZ: z,
+    lat: Number((22.5615 + (fallbackIndex % 5) * 0.0002).toFixed(5)),
+    lng: Number((72.9255 + (fallbackIndex % 6) * 0.0005).toFixed(5)),
+    wardName: 'Ward 4 — South Solar Colony',
+  };
+}
+
+export function generateNextAssetCode(
+  db: DatabaseSync,
+  villageId: number,
+  category: AssetCategory,
+): string {
+  const prefixMap: Record<AssetCategory, string> = {
+    housing: 'HOUSE',
+    water: 'WATER',
+    energy: 'ENERGY',
+    education: 'SCHOOL',
+    healthcare: 'HOSPITAL',
+    roads: 'ROAD',
+    agriculture: 'FARM',
+    civic: 'CIVIC',
+    waste: 'WASTE',
+  };
+  const prefix = prefixMap[category] ?? 'ASSET';
+  const rows = db
+    .prepare('SELECT code FROM infrastructure WHERE village_id = ?')
+    .all(villageId) as Array<{ code: string }>;
+  const existing = new Set(rows.map((r) => String(r.code).toUpperCase()));
+
+  let seq = 1;
+  while (existing.has(`${prefix}-${String(seq).padStart(3, '0')}`)) {
+    seq += 1;
+  }
+  return `${prefix}-${String(seq).padStart(3, '0')}`;
+}
 
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
@@ -39,6 +212,7 @@ export function getDb(): DatabaseSync {
   migrateSchema(db);
   seedIfEmpty(db);
   seedMissingUpgradedRecords(db);
+  migrateCanonicalAssetIdsAndHouses(db);
   dbInstance = db;
   return db;
 }
@@ -69,6 +243,7 @@ function initializeSchema(db: DatabaseSync): void {
       allocated_budget_inr INTEGER NOT NULL DEFAULT 11000000,
       daily_waste_kg REAL NOT NULL DEFAULT 1455,
       waste_recycled_pct REAL NOT NULL DEFAULT 68,
+      sync_version INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL
     );
 
@@ -93,6 +268,11 @@ function initializeSchema(db: DatabaseSync): void {
       condition_score INTEGER NOT NULL,
       priority TEXT NOT NULL,
       status TEXT NOT NULL,
+      water_status TEXT NOT NULL DEFAULT 'Available',
+      electricity_status TEXT NOT NULL DEFAULT 'Connected',
+      ward_name TEXT NOT NULL DEFAULT 'Central Zone',
+      occupants INTEGER NOT NULL DEFAULT 0,
+      has_solar_roof INTEGER NOT NULL DEFAULT 0,
       capacity_label TEXT NOT NULL,
       utilization_pct REAL NOT NULL,
       latitude REAL NOT NULL,
@@ -101,6 +281,8 @@ function initializeSchema(db: DatabaseSync): void {
       scene_z REAL NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
       last_inspected TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE CASCADE
     );
 
@@ -255,6 +437,8 @@ function initializeSchema(db: DatabaseSync): void {
       village_id INTEGER NOT NULL,
       scenario_id INTEGER,
       simulation_type TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
       inputs_json TEXT NOT NULL,
       outputs_json TEXT NOT NULL,
       created_at TEXT NOT NULL,
@@ -277,10 +461,10 @@ function initializeSchema(db: DatabaseSync): void {
 
 /** Idempotent column migrations for existing SQLite databases created before this upgrade */
 function migrateSchema(db: DatabaseSync): void {
-  const cols = db.prepare('PRAGMA table_info(villages)').all() as Array<{ name: string }>;
-  const existingCols = new Set(cols.map((c) => c.name));
-
-  const migrations: Array<[string, string]> = [
+  const vCols = new Set(
+    (db.prepare('PRAGMA table_info(villages)').all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  const villageMigrations: Array<[string, string]> = [
     ['water_storage_capacity_liters', 'INTEGER NOT NULL DEFAULT 185000'],
     ['current_water_storage_liters', 'INTEGER NOT NULL DEFAULT 79500'],
     ['grid_supply_kwh', 'REAL NOT NULL DEFAULT 1840'],
@@ -288,13 +472,43 @@ function migrateSchema(db: DatabaseSync): void {
     ['allocated_budget_inr', 'INTEGER NOT NULL DEFAULT 11000000'],
     ['daily_waste_kg', 'REAL NOT NULL DEFAULT 1455'],
     ['waste_recycled_pct', 'REAL NOT NULL DEFAULT 68'],
+    ['sync_version', 'INTEGER NOT NULL DEFAULT 1'],
   ];
-
-  for (const [colName, colDef] of migrations) {
-    if (!existingCols.has(colName)) {
+  for (const [colName, colDef] of villageMigrations) {
+    if (!vCols.has(colName)) {
       db.exec(`ALTER TABLE villages ADD COLUMN ${colName} ${colDef};`);
     }
   }
+
+  const iCols = new Set(
+    (db.prepare('PRAGMA table_info(infrastructure)').all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  const infraMigrations: Array<[string, string]> = [
+    ['water_status', "TEXT NOT NULL DEFAULT 'Available'"],
+    ['electricity_status', "TEXT NOT NULL DEFAULT 'Connected'"],
+    ['ward_name', "TEXT NOT NULL DEFAULT 'Central Zone'"],
+    ['occupants', 'INTEGER NOT NULL DEFAULT 0'],
+    ['has_solar_roof', 'INTEGER NOT NULL DEFAULT 0'],
+    ['version', 'INTEGER NOT NULL DEFAULT 1'],
+    ['updated_at', "TEXT NOT NULL DEFAULT ''"],
+  ];
+  for (const [colName, colDef] of infraMigrations) {
+    if (!iCols.has(colName)) {
+      db.exec(`ALTER TABLE infrastructure ADD COLUMN ${colName} ${colDef};`);
+    }
+  }
+
+  const sCols = new Set(
+    (db.prepare('PRAGMA table_info(simulation_results)').all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  if (!sCols.has('label')) {
+    db.exec("ALTER TABLE simulation_results ADD COLUMN label TEXT NOT NULL DEFAULT '';");
+  }
+  if (!sCols.has('is_active')) {
+    db.exec('ALTER TABLE simulation_results ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;');
+  }
+
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_infrastructure_village_code ON infrastructure(village_id, code);');
 }
 
 function seedIfEmpty(db: DatabaseSync): void {
@@ -310,8 +524,8 @@ function seedIfEmpty(db: DatabaseSync): void {
       latitude, longitude, daily_water_supply_liters, per_capita_water_liters,
       distribution_loss_pct, water_storage_capacity_liters, current_water_storage_liters,
       daily_energy_demand_kwh, solar_generation_kwh, grid_supply_kwh, outage_simulated,
-      allocated_budget_inr, daily_waste_kg, waste_recycled_pct, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      allocated_budget_inr, daily_waste_kg, waste_recycled_pct, sync_version, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
   `);
 
   const villageRes = insertVillage.run(
@@ -341,7 +555,6 @@ function seedIfEmpty(db: DatabaseSync): void {
   );
   const villageId = Number(villageRes.lastInsertRowid);
 
-  // Households by ward (demonstration data)
   const insertHousehold = db.prepare(`
     INSERT INTO households (village_id, ward_name, household_count, piped_water_connected, solar_rooftop_count, avg_members)
     VALUES (?, ?, ?, ?, ?, ?)
@@ -356,12 +569,12 @@ function seedIfEmpty(db: DatabaseSync): void {
     insertHousehold.run(villageId, w[0], w[1], w[2], w[3], w[4]);
   }
 
-  // Infrastructure Assets (aligned with 3D Digital Village master plan & Leaflet GIS coordinates)
   const insertInfra = db.prepare(`
     INSERT INTO infrastructure (
       village_id, code, name, category, condition, condition_score, priority, status,
-      capacity_label, utilization_pct, latitude, longitude, scene_x, scene_z, notes, last_inspected
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      water_status, electricity_status, ward_name, occupants, has_solar_roof,
+      capacity_label, utilization_pct, latitude, longitude, scene_x, scene_z, notes, last_inspected, version, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
   `);
   const insertAsset = db.prepare(`
     INSERT INTO village_assets (village_id, infrastructure_id, asset_type, model_variant, scene_x, scene_y, scene_z, rotation_y)
@@ -369,64 +582,115 @@ function seedIfEmpty(db: DatabaseSync): void {
   `);
 
   const infraSeed: Array<[
-    string, string, string, string, number, string, string, string, number, number, number, number, number, string, string,
+    string, string, string, string, number, string, string, WaterSupplyStatus, ElectricitySupplyStatus, string, number, number,
+    string, number, number, number, number, number, string, string,
   ]> = [
     [
-      'WTR-01', 'North Elevated Water Tank', 'water', 'Critical', 44, 'Urgent', 'Maintenance Required',
+      'WATER-TANK-001', 'North Elevated Water Tank', 'water', 'Critical', 44, 'Urgent', 'Maintenance Required',
+      'Low Pressure', 'Connected', 'NW Water Utility Zone', 0, 0,
       '140,000 L ESR', 96, 22.5664, 72.9272, -14.5, -31.5,
       'Riser main joint leakage driving ~19.5% network loss; valve retrofit scheduled.', '2026-11-18',
     ],
     [
-      'EDU-01', 'Sundarpur Smart Primary & High School', 'education', 'Good', 86, 'Medium', 'Operational',
+      'SCHOOL-001', 'Sundarpur Smart Primary & High School', 'education', 'Good', 86, 'Medium', 'Operational',
+      'Available', 'Solar Backup', 'NE Education Campus', 520, 1,
       '520 Students', 84, 22.5658, 72.9304, 19.5, -29.0,
       'Digital classrooms active; rooftop rainwater harvesting functional.', '2026-11-10',
     ],
     [
-      'HLT-01', 'Primary Health & Telemedicine Center', 'healthcare', 'Moderate', 68, 'High', 'In Progress',
+      'HOSPITAL-001', 'Primary Health & Telemedicine Center', 'healthcare', 'Moderate', 68, 'High', 'In Progress',
+      'Available', 'Solar Backup', 'East Healthcare Zone', 18, 1,
       '18 Beds · 24x7 OPD', 89, 22.5636, 72.9311, 19.5, 13.5,
       'Cold-chain backup battery replacement underway; ambulance bay paved.', '2026-11-24',
     ],
     [
-      'ENG-01', 'Community Solar Microgrid Array', 'energy', 'Optimal', 93, 'Low', 'Operational',
+      'SOLAR-001', 'Community Solar Microgrid Array', 'energy', 'Optimal', 93, 'Low', 'Operational',
+      'Available', 'Solar Backup', 'SE Clean Energy Zone', 0, 1,
       '320 kW Peak', 78, 22.5624, 72.9268, 19.5, 33.5,
       'Generates ~1,480 kWh/day; powers borewell pumps and LED streetlighting.', '2026-11-28',
     ],
     [
-      'CIV-01', 'Gram Panchayat & Digital Twin Hub', 'civic', 'Optimal', 91, 'Low', 'Operational',
+      'PANCHAYAT-001', 'Gram Panchayat & Digital Twin Hub', 'civic', 'Optimal', 91, 'Low', 'Operational',
+      'Available', 'Connected', 'Central Civic Plaza', 24, 1,
       'Civic Command & GIS', 72, 22.5646, 72.9290, 16.5, -11.5,
       'Central community governance hall, broadband hub, and citizen service desk.', '2026-11-29',
     ],
     [
-      'WTR-02', 'East Recharge Pond & Filtration Unit', 'water', 'Critical', 49, 'Urgent', 'Maintenance Required',
+      'TREATMENT-001', 'East Recharge Pond & Filtration Unit', 'water', 'Critical', 49, 'Urgent', 'Maintenance Required',
+      'Low Pressure', 'Connected', 'East Water Treatment Zone', 0, 0,
       '85,000 L/day Yield', 92, 22.5649, 72.9324, 49.5, 14.0,
       'Desilting and slow-sand filtration media renewal needed before summer peak.', '2026-11-15',
     ],
     [
-      'RDS-01', 'Main Market Spine & Entrance Corridor', 'roads', 'Moderate', 64, 'High', 'In Progress',
+      'ROAD-001', 'Main Market Spine & Entrance Corridor', 'roads', 'Moderate', 64, 'High', 'In Progress',
+      'Available', 'Connected', 'South Main Avenue', 0, 0,
       '3.8 km Paved + Drains', 81, 22.5645, 72.9288, 0, 46.5,
       'Asphalt resurfacing complete; roadside curb & entrance signage active.', '2026-11-21',
     ],
     [
-      'AGR-01', 'Drip-Irrigated Cooperative Farmlands', 'agriculture', 'Good', 82, 'Medium', 'Operational',
+      'FARM-001', 'Drip-Irrigated Cooperative Farmlands', 'agriculture', 'Good', 82, 'Medium', 'Operational',
+      'Available', 'Solar Backup', 'North Cooperative Farmlands', 0, 0,
       '142 Hectares', 76, 22.5671, 72.9298, 22.0, -48.5,
       'Soil moisture sensors piloted on 35% of plots; canal lining reduces seepage.', '2026-11-19',
     ],
     [
-      'HSG-01', 'Ward 1–4 Residential Clusters', 'housing', 'Good', 79, 'Medium', 'Operational',
-      '1,042 Households', 88, 22.5632, 72.9282, -14.5, 11.5,
-      '90% piped water coverage; 173 homes equipped with solar rooftops.', '2026-11-14',
-    ],
-    [
-      'ENG-02', 'Smart LED Streetlight Network', 'energy', 'Good', 84, 'Low', 'Operational',
+      'STREETLIGHT-001', 'Smart LED Streetlight Network', 'energy', 'Good', 84, 'Low', 'Operational',
+      'Available', 'Solar Backup', 'Main Avenue Corridor', 0, 1,
       '118 Poles (Solar + Grid)', 91, 22.5651, 72.9281, 6.0, 24.0,
       'Automated dusk-to-dawn dimming active; 9 poles awaiting battery swaps.', '2026-11-26',
+    ],
+    [
+      'TRANSFORMER-001', '11kV Distribution Transformer Substation', 'energy', 'Moderate', 66, 'High', 'Operational',
+      'Available', 'Voltage Drop', 'East Substation Yard', 0, 0,
+      '500 kVA Dual Feeder', 89, 22.5630, 72.9301, 47.0, -10.5,
+      'Evening peak transformer load hits 91% on TX-01; solar load shifting recommended.', '2026-11-27',
+    ],
+    [
+      'DRAINAGE-001', 'Stormwater Drainage & Culvert Network', 'roads', 'Moderate', 62, 'High', 'In Progress',
+      'Available', 'Connected', 'SW Drainage Basin', 0, 0,
+      '4.2 km Roadside Channels', 78, 22.5642, 72.9285, -23.0, 46.5,
+      'Precast concrete side drains installed along Main Avenue; monsoon desilting due.', '2026-11-23',
+    ],
+    [
+      'WASTE-001', 'Solid Waste Segregation & Composting Center', 'waste', 'Good', 77, 'Medium', 'Operational',
+      'Available', 'Connected', 'SW Waste Recovery Zone', 0, 0,
+      '2.0 Ton/day MRF + NADEP', 82, 22.5621, 72.9258, -46.5, 46.5,
+      'Processes wet organic compost and sorted dry plastics; Ward 3 segregation improving.', '2026-11-25',
     ],
   ];
 
   for (const row of infraSeed) {
-    const res = insertInfra.run(villageId, ...row);
+    const res = insertInfra.run(villageId, ...row, now);
     const infraId = Number(res.lastInsertRowid);
-    insertAsset.run(villageId, infraId, row[2], row[0], row[11], row[12]);
+    insertAsset.run(villageId, infraId, row[2], row[0], row[16], row[17]);
+  }
+
+  for (const h of SEED_HOUSES) {
+    const res = insertInfra.run(
+      villageId,
+      h.code,
+      h.name,
+      'housing',
+      h.condition,
+      h.conditionScore,
+      h.priority,
+      h.status,
+      h.waterStatus,
+      h.electricityStatus,
+      h.wardName,
+      h.occupants,
+      h.hasSolarRoof ? 1 : 0,
+      `${h.occupants} Residents${h.hasSolarRoof ? ' · 2 kW Solar' : ''}`,
+      75,
+      h.latitude,
+      h.longitude,
+      h.sceneX,
+      h.sceneZ,
+      h.notes,
+      '2026-11-28',
+      now,
+    );
+    insertAsset.run(villageId, Number(res.lastInsertRowid), 'housing', h.code, h.sceneX, h.sceneZ);
   }
 
   // Water Resources
@@ -459,7 +723,7 @@ function seedIfEmpty(db: DatabaseSync): void {
     insertEnergy.run(villageId, ...e);
   }
 
-  // Historical + baseline Population Records
+  // Population Records
   const insertPop = db.prepare(`
     INSERT INTO population_records (village_id, year, population, households, growth_rate_pct, is_projected)
     VALUES (?, ?, ?, ?, ?, ?)
@@ -492,7 +756,7 @@ function seedIfEmpty(db: DatabaseSync): void {
     insertProj.run(villageId, ...pr);
   }
 
-  // Budget Items (clearly marked as estimates)
+  // Budget Items
   const insertBudget = db.prepare(`
     INSERT INTO budget_items (village_id, scenario_name, sector, item_name, unit, quantity, unit_price_inr, expected_benefit_score, is_estimate, notes)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
@@ -540,55 +804,13 @@ function seedIfEmpty(db: DatabaseSync): void {
   }
 }
 
-/** Idempotently seeds new upgraded tables & infrastructure landmarks even on pre-existing SQLite files */
+/** Idempotently seeds transformers and waste_records if empty */
 function seedMissingUpgradedRecords(db: DatabaseSync): void {
   const v = db.prepare('SELECT id FROM villages ORDER BY id ASC LIMIT 1').get() as { id: number } | undefined;
   if (!v) return;
   const villageId = v.id;
   const now = new Date().toISOString();
 
-  // Seed missing upgraded infrastructure assets (Transformer Substation, Drainage System, Waste Facility)
-  const upgradedInfra: Array<[
-    string, string, string, string, number, string, string, string, number, number, number, number, number, string, string,
-  ]> = [
-    [
-      'ELC-01', '11kV Distribution Transformer Substation', 'energy', 'Moderate', 66, 'High', 'Operational',
-      '500 kVA Dual Feeder', 89, 22.5630, 72.9301, 47.0, -7.5,
-      'Evening peak transformer load hits 91% on TX-01; solar load shifting recommended.', '2026-11-27',
-    ],
-    [
-      'DRN-01', 'Stormwater Drainage & Culvert Network', 'roads', 'Moderate', 62, 'High', 'In Progress',
-      '4.2 km Roadside Channels', 78, 22.5642, 72.9285, -7.8, 22.0,
-      'Precast concrete side drains installed along Main Avenue; monsoon desilting due.', '2026-11-23',
-    ],
-    [
-      'WST-01', 'Solid Waste Segregation & Composting Center', 'waste', 'Good', 77, 'Medium', 'Operational',
-      '2.0 Ton/day MRF + NADEP', 82, 22.5621, 72.9258, -46.5, 45.5,
-      'Processes wet organic compost and sorted dry plastics; Ward 3 segregation improving.', '2026-11-25',
-    ],
-  ];
-
-  const checkInfra = db.prepare('SELECT id FROM infrastructure WHERE village_id = ? AND code = ?');
-  const insertInfra = db.prepare(`
-    INSERT INTO infrastructure (
-      village_id, code, name, category, condition, condition_score, priority, status,
-      capacity_label, utilization_pct, latitude, longitude, scene_x, scene_z, notes, last_inspected
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const insertAsset = db.prepare(`
-    INSERT INTO village_assets (village_id, infrastructure_id, asset_type, model_variant, scene_x, scene_y, scene_z, rotation_y)
-    VALUES (?, ?, ?, ?, ?, 0, ?, 0)
-  `);
-
-  for (const row of upgradedInfra) {
-    const exists = checkInfra.get(villageId, row[0]);
-    if (!exists) {
-      const res = insertInfra.run(villageId, ...row);
-      insertAsset.run(villageId, Number(res.lastInsertRowid), row[2], row[0], row[11], row[12]);
-    }
-  }
-
-  // Seed transformers if empty
   const txCount = db.prepare('SELECT COUNT(*) as count FROM transformers WHERE village_id = ?').get(villageId) as { count: number };
   if (txCount.count === 0) {
     const insertTx = db.prepare(`
@@ -605,7 +827,6 @@ function seedMissingUpgradedRecords(db: DatabaseSync): void {
     }
   }
 
-  // Seed waste_records if empty
   const wasteCount = db.prepare('SELECT COUNT(*) as count FROM waste_records WHERE village_id = ?').get(villageId) as { count: number };
   if (wasteCount.count === 0) {
     const insertWaste = db.prepare(`
@@ -626,31 +847,206 @@ function seedMissingUpgradedRecords(db: DatabaseSync): void {
   }
 }
 
+/**
+ * Idempotently migrates pre-existing SQLite files from legacy codes (WTR-01, HSG-01, etc.)
+ * to persistent canonical IDs (WATER-TANK-001, SCHOOL-001, HOSPITAL-001, TRANSFORMER-001, HOUSE-001..HOUSE-016).
+ */
+function migrateCanonicalAssetIdsAndHouses(db: DatabaseSync): void {
+  const v = db.prepare('SELECT id FROM villages ORDER BY id ASC LIMIT 1').get() as { id: number } | undefined;
+  if (!v) return;
+  const villageId = v.id;
+  const now = new Date().toISOString();
+
+  withTransaction(db, () => {
+    const checkCode = db.prepare('SELECT id FROM infrastructure WHERE village_id = ? AND code = ?');
+    const renameInfra = db.prepare(
+      'UPDATE infrastructure SET code = ?, updated_at = ? WHERE village_id = ? AND code = ?',
+    );
+    const renameAlertRef = db.prepare(
+      'UPDATE alerts SET related_asset_code = ?, updated_at = ? WHERE village_id = ? AND related_asset_code = ?',
+    );
+    const renameAssetModel = db.prepare(
+      'UPDATE village_assets SET model_variant = ? WHERE village_id = ? AND model_variant = ?',
+    );
+
+    for (const [legacyCode, canonicalCode] of LEGACY_CODE_MIGRATIONS) {
+      const hasLegacy = checkCode.get(villageId, legacyCode);
+      const hasCanonical = checkCode.get(villageId, canonicalCode);
+      if (hasLegacy && !hasCanonical) {
+        renameInfra.run(canonicalCode, now, villageId, legacyCode);
+        renameAlertRef.run(canonicalCode, now, villageId, legacyCode);
+        renameAssetModel.run(canonicalCode, villageId, legacyCode);
+        // Clean legacy critical alert codes so auto-alerts regenerate under canonical code
+        db.prepare('DELETE FROM alerts WHERE village_id = ? AND code = ?').run(
+          villageId,
+          `ALT-CRIT-${legacyCode}`,
+        );
+      }
+    }
+
+    // Remove legacy aggregate HSG-01 row if present and replace with individual HOUSE-001..HOUSE-016
+    const hasLegacyHousing = checkCode.get(villageId, 'HSG-01');
+    if (hasLegacyHousing) {
+      db.prepare('DELETE FROM infrastructure WHERE village_id = ? AND code = ?').run(villageId, 'HSG-01');
+    }
+
+    // Ensure all 16 individual houses exist ONLY when no HOUSE-* rows have been seeded yet
+    const houseCount = db
+      .prepare("SELECT COUNT(*) as count FROM infrastructure WHERE village_id = ? AND category = 'housing'")
+      .get(villageId) as { count: number };
+
+    if (houseCount.count === 0) {
+      const insertInfra = db.prepare(`
+        INSERT INTO infrastructure (
+          village_id, code, name, category, condition, condition_score, priority, status,
+          water_status, electricity_status, ward_name, occupants, has_solar_roof,
+          capacity_label, utilization_pct, latitude, longitude, scene_x, scene_z, notes, last_inspected, version, updated_at
+        ) VALUES (?, ?, ?, 'housing', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 75, ?, ?, ?, ?, ?, '2026-11-28', 1, ?)
+      `);
+      const insertAsset = db.prepare(`
+        INSERT INTO village_assets (village_id, infrastructure_id, asset_type, model_variant, scene_x, scene_y, scene_z, rotation_y)
+        VALUES (?, ?, 'housing', ?, ?, 0, ?, 0)
+      `);
+
+      for (const h of SEED_HOUSES) {
+        if (!checkCode.get(villageId, h.code)) {
+          const res = insertInfra.run(
+            villageId,
+            h.code,
+            h.name,
+            h.condition,
+            h.conditionScore,
+            h.priority,
+            h.status,
+            h.waterStatus,
+            h.electricityStatus,
+            h.wardName,
+            h.occupants,
+            h.hasSolarRoof ? 1 : 0,
+            `${h.occupants} Residents${h.hasSolarRoof ? ' · 2 kW Solar' : ''}`,
+            h.latitude,
+            h.longitude,
+            h.sceneX,
+            h.sceneZ,
+            h.notes,
+            now,
+          );
+          insertAsset.run(villageId, Number(res.lastInsertRowid), h.code, h.sceneX, h.sceneZ);
+        }
+      }
+    }
+
+    // Ensure every infrastructure row has a non-empty updated_at
+    db.prepare("UPDATE infrastructure SET updated_at = ? WHERE village_id = ? AND (updated_at IS NULL OR updated_at = '')").run(
+      now,
+      villageId,
+    );
+  });
+}
+
 export function resetDemoDatabase(): void {
   const db = getDb();
-  db.exec(`
-    DELETE FROM alerts;
-    DELETE FROM ai_recommendations;
-    DELETE FROM simulation_results;
-    DELETE FROM simulation_scenarios;
-    DELETE FROM budget_items;
-    DELETE FROM development_projects;
-    DELETE FROM population_records;
-    DELETE FROM waste_records;
-    DELETE FROM transformers;
-    DELETE FROM energy_resources;
-    DELETE FROM water_resources;
-    DELETE FROM village_assets;
-    DELETE FROM infrastructure;
-    DELETE FROM households;
-    DELETE FROM villages;
-  `);
-  seedIfEmpty(db);
-  seedMissingUpgradedRecords(db);
+  withTransaction(db, () => {
+    db.exec(`
+      DELETE FROM alerts;
+      DELETE FROM ai_recommendations;
+      DELETE FROM simulation_results;
+      DELETE FROM simulation_scenarios;
+      DELETE FROM budget_items;
+      DELETE FROM development_projects;
+      DELETE FROM population_records;
+      DELETE FROM waste_records;
+      DELETE FROM transformers;
+      DELETE FROM energy_resources;
+      DELETE FROM water_resources;
+      DELETE FROM village_assets;
+      DELETE FROM infrastructure;
+      DELETE FROM households;
+      DELETE FROM villages;
+    `);
+    seedIfEmpty(db);
+    seedMissingUpgradedRecords(db);
+  });
+}
+
+function mapInfraRow(r: Record<string, unknown>): InfrastructureAsset {
+  return {
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    code: String(r.code),
+    name: String(r.name),
+    category: r.category as InfrastructureAsset['category'],
+    condition: r.condition as InfrastructureAsset['condition'],
+    conditionScore: Number(r.condition_score),
+    priority: r.priority as InfrastructureAsset['priority'],
+    status: r.status as InfrastructureAsset['status'],
+    waterStatus: (r.water_status ? String(r.water_status) : 'Available') as WaterSupplyStatus,
+    electricityStatus: (r.electricity_status ? String(r.electricity_status) : 'Connected') as ElectricitySupplyStatus,
+    wardName: String(r.ward_name ?? 'Central Zone'),
+    occupants: Number(r.occupants ?? 0),
+    hasSolarRoof: Boolean(r.has_solar_roof),
+    capacityLabel: String(r.capacity_label),
+    utilizationPct: Number(r.utilization_pct),
+    latitude: Number(r.latitude),
+    longitude: Number(r.longitude),
+    sceneX: Number(r.scene_x),
+    sceneZ: Number(r.scene_z),
+    notes: String(r.notes ?? ''),
+    lastInspected: String(r.last_inspected),
+    version: Number(r.version ?? 1),
+    updatedAt: String(r.updated_at || r.last_inspected || new Date().toISOString()),
+  };
+}
+
+function mapAlertRow(r: Record<string, unknown>): SmartAlert {
+  return {
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    code: String(r.code),
+    title: String(r.title),
+    detail: String(r.detail),
+    severity: r.severity as SmartAlert['severity'],
+    category: String(r.category),
+    relatedAssetId: r.related_asset_id !== null && r.related_asset_id !== undefined ? Number(r.related_asset_id) : null,
+    relatedAssetCode: r.related_asset_code ? String(r.related_asset_code) : null,
+    status: r.status as SmartAlert['status'],
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+export function getInfrastructureAssetByIdOrCode(idOrCode: string | number): {
+  asset: InfrastructureAsset;
+  relatedAlerts: SmartAlert[];
+  syncVersion: number;
+} | null {
+  const db = getDb();
+  const isNumeric = typeof idOrCode === 'number' || /^\d+$/.test(String(idOrCode));
+  const row = (
+    isNumeric
+      ? db.prepare('SELECT * FROM infrastructure WHERE id = ? LIMIT 1').get(Number(idOrCode))
+      : db.prepare('SELECT * FROM infrastructure WHERE UPPER(code) = UPPER(?) LIMIT 1').get(String(idOrCode).trim())
+  ) as Record<string, unknown> | undefined;
+
+  if (!row) return null;
+  const asset = mapInfraRow(row);
+  const alertRows = db
+    .prepare(
+      `SELECT * FROM alerts WHERE village_id = ? AND (related_asset_id = ? OR UPPER(related_asset_code) = UPPER(?))
+       ORDER BY CASE status WHEN 'Open' THEN 0 WHEN 'Acknowledged' THEN 1 ELSE 2 END, id DESC`,
+    )
+    .all(asset.villageId, asset.id, asset.code) as Array<Record<string, unknown>>;
+
+  return {
+    asset,
+    relatedAlerts: alertRows.map(mapAlertRow),
+    syncVersion: getCurrentSyncVersion(),
+  };
 }
 
 function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSnapshot {
   const v = db.prepare('SELECT * FROM villages ORDER BY id ASC LIMIT 1').get() as Record<string, unknown>;
+  const syncVersion = Number(v.sync_version ?? 1);
 
   const village: VillageProfile = {
     id: Number(v.id),
@@ -676,6 +1072,7 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
     allocatedBudgetInr: Number(v.allocated_budget_inr ?? 11000000),
     dailyWasteKg: Number(v.daily_waste_kg ?? 1455),
     wasteRecycledPct: Number(v.waste_recycled_pct ?? 68),
+    syncVersion,
     updatedAt: String(v.updated_at),
   };
 
@@ -693,27 +1090,9 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
   }));
 
   const infraRows = db
-    .prepare('SELECT * FROM infrastructure WHERE village_id = ? ORDER BY condition_score ASC, id ASC')
+    .prepare('SELECT * FROM infrastructure WHERE village_id = ? ORDER BY condition_score ASC, code ASC')
     .all(village.id) as Array<Record<string, unknown>>;
-  const infrastructure: InfrastructureAsset[] = infraRows.map((r) => ({
-    id: Number(r.id),
-    villageId: Number(r.village_id),
-    code: String(r.code),
-    name: String(r.name),
-    category: r.category as InfrastructureAsset['category'],
-    condition: r.condition as InfrastructureAsset['condition'],
-    conditionScore: Number(r.condition_score),
-    priority: r.priority as InfrastructureAsset['priority'],
-    status: r.status as InfrastructureAsset['status'],
-    capacityLabel: String(r.capacity_label),
-    utilizationPct: Number(r.utilization_pct),
-    latitude: Number(r.latitude),
-    longitude: Number(r.longitude),
-    sceneX: Number(r.scene_x),
-    sceneZ: Number(r.scene_z),
-    notes: String(r.notes ?? ''),
-    lastInspected: String(r.last_inspected),
-  }));
+  const infrastructure: InfrastructureAsset[] = infraRows.map(mapInfraRow);
 
   const waterRows = db
     .prepare('SELECT * FROM water_resources WHERE village_id = ? ORDER BY id ASC')
@@ -845,6 +1224,32 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
     createdAt: String(r.created_at),
   }));
 
+  const activeSimRow = db
+    .prepare(
+      `SELECT * FROM simulation_results
+       WHERE village_id = ? AND simulation_type = 'water' AND is_active = 1
+       ORDER BY id DESC LIMIT 1`,
+    )
+    .get(village.id) as Record<string, unknown> | undefined;
+
+  let activeWaterSimulation: ActiveSimulationRecord | null = null;
+  if (activeSimRow) {
+    try {
+      activeWaterSimulation = {
+        id: Number(activeSimRow.id),
+        villageId: Number(activeSimRow.village_id),
+        simulationType: 'water',
+        label: String(activeSimRow.label || 'Active Water Simulation'),
+        isSimulated: true,
+        inputs: JSON.parse(String(activeSimRow.inputs_json)),
+        outputs: JSON.parse(String(activeSimRow.outputs_json)),
+        createdAt: String(activeSimRow.created_at),
+      };
+    } catch {
+      activeWaterSimulation = null;
+    }
+  }
+
   const recRows = db
     .prepare('SELECT * FROM ai_recommendations WHERE village_id = ? ORDER BY id DESC LIMIT 16')
     .all(village.id) as Array<Record<string, unknown>>;
@@ -866,22 +1271,10 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
                 id DESC`,
     )
     .all(village.id) as Array<Record<string, unknown>>;
-  const alerts: SmartAlert[] = alertRows.map((r) => ({
-    id: Number(r.id),
-    villageId: Number(r.village_id),
-    code: String(r.code),
-    title: String(r.title),
-    detail: String(r.detail),
-    severity: r.severity as SmartAlert['severity'],
-    category: String(r.category),
-    relatedAssetId: r.related_asset_id !== null && r.related_asset_id !== undefined ? Number(r.related_asset_id) : null,
-    relatedAssetCode: r.related_asset_code ? String(r.related_asset_code) : null,
-    status: r.status as SmartAlert['status'],
-    createdAt: String(r.created_at),
-    updatedAt: String(r.updated_at),
-  }));
+  const alerts: SmartAlert[] = alertRows.map(mapAlertRow);
 
   return {
+    syncVersion,
     village,
     households,
     infrastructure,
@@ -894,6 +1287,7 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
     developmentProjects,
     budgetItems,
     scenarios,
+    activeWaterSimulation,
     recommendations,
     runtime: {
       databaseEngine: 'SQLite (WAL persistent local file)',
@@ -904,16 +1298,21 @@ function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSn
   };
 }
 
-/** Keeps SQLite alerts synchronized with real village telemetry while preserving user Acknowledged/Resolved statuses */
-function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): void {
+export interface AlertSyncDiff {
+  createdAlerts: SmartAlert[];
+  resolvedAlerts: SmartAlert[];
+}
+
+/** Keeps SQLite alerts synchronized with real village telemetry and returns newly created/resolved alerts for SSE broadcast */
+export function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): AlertSyncDiff {
   const evaluated = evaluateSmartAlerts(snapshot);
   const now = new Date().toISOString();
   const villageId = snapshot.village.id;
 
   const existingRows = db
-    .prepare('SELECT id, code, status FROM alerts WHERE village_id = ?')
-    .all(villageId) as Array<{ id: number; code: string; status: string }>;
-  const existingByCode = new Map(existingRows.map((r) => [r.code, r]));
+    .prepare('SELECT * FROM alerts WHERE village_id = ?')
+    .all(villageId) as Array<Record<string, unknown>>;
+  const existingByCode = new Map(existingRows.map((r) => [String(r.code), r]));
   const activeCodes = new Set(evaluated.map((e) => e.code));
 
   const insertStmt = db.prepare(`
@@ -928,15 +1327,24 @@ function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): void {
       related_asset_id = ?, related_asset_code = ?, updated_at = ?
     WHERE id = ?
   `);
+  const reopenStmt = db.prepare(`
+    UPDATE alerts SET
+      title = ?, detail = ?, severity = ?, category = ?,
+      related_asset_id = ?, related_asset_code = ?, status = 'Open', updated_at = ?
+    WHERE id = ?
+  `);
   const autoResolveStmt = db.prepare(`
     UPDATE alerts SET status = 'Resolved', updated_at = ?
     WHERE id = ? AND status != 'Resolved'
   `);
 
+  const createdAlerts: SmartAlert[] = [];
+  const resolvedAlerts: SmartAlert[] = [];
+
   for (const item of evaluated) {
     const prev = existingByCode.get(item.code);
     if (!prev) {
-      insertStmt.run(
+      const res = insertStmt.run(
         villageId,
         item.code,
         item.title,
@@ -948,6 +1356,29 @@ function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): void {
         now,
         now,
       );
+      const inserted = db.prepare('SELECT * FROM alerts WHERE id = ?').get(Number(res.lastInsertRowid)) as
+        | Record<string, unknown>
+        | undefined;
+      if (inserted) createdAlerts.push(mapAlertRow(inserted));
+    } else if (
+      String(prev.status) === 'Resolved' &&
+      (item.code.startsWith('ALT-WATER-') || item.code.startsWith('ALT-ELEC-') || item.code.startsWith('ALT-SIM-'))
+    ) {
+      // Re-trigger alert if a previously fixed disruption recurs
+      reopenStmt.run(
+        item.title,
+        item.detail,
+        item.severity,
+        item.category,
+        item.relatedAssetId,
+        item.relatedAssetCode,
+        now,
+        Number(prev.id),
+      );
+      const reopened = db.prepare('SELECT * FROM alerts WHERE id = ?').get(Number(prev.id)) as
+        | Record<string, unknown>
+        | undefined;
+      if (reopened) createdAlerts.push(mapAlertRow(reopened));
     } else {
       updateStmt.run(
         item.title,
@@ -957,17 +1388,24 @@ function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): void {
         item.relatedAssetId,
         item.relatedAssetCode,
         now,
-        prev.id,
+        Number(prev.id),
       );
     }
   }
 
   // Automatically resolve alerts whose underlying trigger condition is now fixed
   for (const row of existingRows) {
-    if (!activeCodes.has(row.code) && row.status !== 'Resolved') {
-      autoResolveStmt.run(now, row.id);
+    const code = String(row.code);
+    if (!activeCodes.has(code) && String(row.status) !== 'Resolved') {
+      autoResolveStmt.run(now, Number(row.id));
+      const updated = db.prepare('SELECT * FROM alerts WHERE id = ?').get(Number(row.id)) as
+        | Record<string, unknown>
+        | undefined;
+      if (updated) resolvedAlerts.push(mapAlertRow(updated));
     }
   }
+
+  return { createdAlerts, resolvedAlerts };
 }
 
 export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
@@ -975,4 +1413,15 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
   const raw = readRawSnapshot(db, geminiConfigured);
   syncAutoAlerts(db, raw);
   return readRawSnapshot(db, geminiConfigured);
+}
+
+export function getVillageSnapshotWithAlertDiff(geminiConfigured: boolean): {
+  snapshot: VillageSnapshot;
+  alertDiff: AlertSyncDiff;
+} {
+  const db = getDb();
+  const raw = readRawSnapshot(db, geminiConfigured);
+  const alertDiff = syncAutoAlerts(db, raw);
+  const snapshot = readRawSnapshot(db, geminiConfigured);
+  return { snapshot, alertDiff };
 }

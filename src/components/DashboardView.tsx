@@ -102,63 +102,80 @@ export function DashboardView({
 
   const kpiCards = [
     {
+      testId: 'kpi-population',
       label: 'Total Population',
       value: kpis.totalPopulation.toLocaleString('en-IN'),
       sub: `Growth ${village.annualGrowthRatePct}%/yr · ${village.areaSqKm} km²`,
       accent: 'text-white',
     },
     {
+      testId: 'kpi-total-households',
       label: 'Total Households',
       value: kpis.totalHouseholds.toLocaleString('en-IN'),
-      sub: `${snapshot.households.length} mapped wards · ${(kpis.totalPopulation / Math.max(1, kpis.totalHouseholds)).toFixed(2)} avg/HH`,
+      sub: `${kpis.housesCount} synced 3D houses · ${snapshot.households.length} wards`,
       accent: 'text-white',
     },
     {
+      testId: 'kpi-total-infrastructure',
       label: 'Total Infrastructure',
       value: `${kpis.totalInfrastructureCount} Assets`,
       sub: `Health ${kpis.infrastructureHealthScore}% · ${kpis.criticalInfrastructureCount} critical`,
       accent: kpis.infrastructureHealthScore < 72 ? 'text-amber-300' : 'text-teal-300',
     },
     {
-      label: 'Water Availability',
+      testId: 'kpi-water-availability',
+      label: kpis.isWaterSimulated
+        ? 'Water Availability (Simulated)'
+        : 'Water Availability (Baseline)',
       value: `${kpis.waterAvailabilityPct}%`,
       sub:
-        kpis.dailyWaterShortageLpd > 0
-          ? `Deficit ${(kpis.dailyWaterShortageLpd / 1000).toFixed(1)} kL/d · Tank ${kpis.waterStoragePct}%`
-          : `Surplus ${(waterSim.dailySurplusLpd / 1000).toFixed(1)} kL/d · Tank ${kpis.waterStoragePct}%`,
+        kpis.waterDisruptedAssetsCount > 0
+          ? `${kpis.waterDisruptedAssetsCount} asset(s) water disrupted · Tank ${kpis.waterStoragePct}%`
+          : kpis.dailyWaterShortageLpd > 0
+            ? `Deficit ${(kpis.dailyWaterShortageLpd / 1000).toFixed(1)} kL/d · Tank ${kpis.waterStoragePct}%`
+            : `Surplus ${(waterSim.dailySurplusLpd / 1000).toFixed(1)} kL/d · Tank ${kpis.waterStoragePct}%`,
       accent:
-        kpis.waterAvailabilityPct < 85
+        kpis.waterAvailabilityPct < 85 || kpis.waterDisruptedAssetsCount > 0
           ? 'text-rose-400'
           : kpis.waterAvailabilityPct < 98
             ? 'text-amber-300'
             : 'text-teal-300',
     },
     {
+      testId: 'kpi-electricity-availability',
       label: 'Electricity Availability',
       value: `${kpis.electricityAvailabilityPct}%`,
-      sub: village.outageSimulated
-        ? `GRID OUTAGE ACTIVE · Solar ${elecSim.effectiveSolarKwh} kWh`
-        : `Solar ${elecSim.renewableSharePct}% · ${elecSim.totalDemandKwh.toLocaleString('en-IN')} kWh/d`,
+      sub:
+        kpis.electricityDisruptedAssetsCount > 0
+          ? `${kpis.electricityDisruptedAssetsCount} asset(s) power disrupted · Solar ${elecSim.renewableSharePct}%`
+          : village.outageSimulated
+            ? `GRID OUTAGE ACTIVE · Solar ${elecSim.effectiveSolarKwh} kWh`
+            : `Solar ${elecSim.renewableSharePct}% · ${elecSim.totalDemandKwh.toLocaleString('en-IN')} kWh/d`,
       accent:
-        village.outageSimulated || kpis.electricityAvailabilityPct < 85
+        village.outageSimulated ||
+        kpis.electricityAvailabilityPct < 85 ||
+        kpis.electricityDisruptedAssetsCount > 0
           ? 'text-rose-400'
           : kpis.electricityAvailabilityPct < 98
             ? 'text-amber-300'
             : 'text-emerald-300',
     },
     {
+      testId: 'kpi-waste',
       label: 'Waste Management',
       value: `${kpis.wastePerformancePct}/100`,
       sub: `${kpis.wasteDiversionPct}% diverted · ${wasteSim.totalDailyWasteKg.toLocaleString('en-IN')} kg/day`,
       accent: kpis.wastePerformancePct < 65 ? 'text-amber-300' : 'text-emerald-300',
     },
     {
+      testId: 'kpi-dev-score',
       label: 'Development Score',
       value: `${kpis.developmentScore}/100`,
       sub: `5-pillar composite · ${kpis.activeProjectsCount} active projects`,
       accent: 'text-teal-300',
     },
     {
+      testId: 'kpi-open-alerts',
       label: 'Active Smart Alerts',
       value: `${kpis.openAlertsCount}`,
       sub:
@@ -171,7 +188,7 @@ export function DashboardView({
 
   const primaryAssetFor3D =
     infrastructure.find((a) => a.condition === 'Critical')?.id ??
-    infrastructure.find((a) => a.code === 'WTR-01')?.id ??
+    infrastructure.find((a) => a.code === 'WATER-TANK-001')?.id ??
     infrastructure[0]?.id;
 
   return (
@@ -194,6 +211,18 @@ export function DashboardView({
                   <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-400">
                     <PowerOff className="h-3.5 w-3.5" />
                     GRID OUTAGE SIMULATED
+                  </span>
+                </>
+              )}
+              {kpis.isWaterSimulated && (
+                <>
+                  <span className="text-slate-600">|</span>
+                  <span
+                    data-testid="dashboard-water-sim-badge"
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-rose-400"
+                  >
+                    <Droplets className="h-3.5 w-3.5" />
+                    SIMULATED: {kpis.activeWaterSimulationLabel}
                   </span>
                 </>
               )}
@@ -315,6 +344,7 @@ export function DashboardView({
           {kpiCards.map((kpi) => (
             <div
               key={kpi.label}
+              data-testid={kpi.testId}
               className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col justify-between"
             >
               <p className="text-xs font-medium text-slate-400">{kpi.label}</p>
@@ -386,6 +416,7 @@ export function DashboardView({
               return (
                 <div
                   key={alert.id}
+                  data-testid={`alert-item-${alert.code}`}
                   className="py-3.5 first:pt-0 last:pb-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">

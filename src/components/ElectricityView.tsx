@@ -69,7 +69,9 @@ export function ElectricityView({
     });
   }, [snapshot, village.totalHouseholds, village.outageSimulated, demandKwh, solarKwh, gridKwh, transformers]);
 
-  const transformerAsset = infrastructure.find((a) => a.code === 'ELC-01') ?? infrastructure.find((a) => a.code === 'ENG-01');
+  const transformerAsset =
+    infrastructure.find((a) => a.code === 'TRANSFORMER-001' || a.code === 'ELC-01') ??
+    infrastructure.find((a) => a.code === 'SOLAR-001' || a.code === 'ENG-01');
 
   const handleSaveBaseline = async () => {
     setSaving(true);

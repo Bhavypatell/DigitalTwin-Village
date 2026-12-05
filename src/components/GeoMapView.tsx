@@ -60,6 +60,19 @@ function buildSafePopupElement(
   cap.style.color = '#cbd5e1';
   cap.style.marginTop = '4px';
 
+  const util = document.createElement('div');
+  util.textContent = `Water: ${asset.waterStatus} · Power: ${asset.electricityStatus}`;
+  util.style.fontSize = '12px';
+  util.style.color =
+    asset.waterStatus === 'Shortage' ||
+    asset.waterStatus === 'Disconnected' ||
+    asset.electricityStatus === 'Outage'
+      ? '#fb7185'
+      : asset.waterStatus === 'Low Pressure' || asset.electricityStatus === 'Voltage Drop'
+        ? '#fcd34d'
+        : '#34d399';
+  util.style.marginTop = '4px';
+
   const coords = document.createElement('div');
   coords.textContent = `Simulated GPS: ${asset.latitude.toFixed(4)}°N, ${asset.longitude.toFixed(4)}°E`;
   coords.style.fontSize = '11px';
@@ -80,7 +93,7 @@ function buildSafePopupElement(
   btn.style.cursor = 'pointer';
   btn.addEventListener('click', () => onInspect(asset.id));
 
-  wrapper.append(kicker, title, meta, cap, coords, btn);
+  wrapper.append(kicker, title, meta, cap, util, coords, btn);
   return wrapper;
 }
 
@@ -180,9 +193,24 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     markerMapRef.current.clear();
 
     for (const asset of visibleAssets) {
+      const isUtilityCritical =
+        asset.condition === 'Critical' ||
+        asset.waterStatus === 'Shortage' ||
+        asset.waterStatus === 'Disconnected' ||
+        asset.electricityStatus === 'Outage';
+      const isUtilityWarning =
+        !isUtilityCritical &&
+        (asset.condition === 'Moderate' ||
+          asset.waterStatus === 'Low Pressure' ||
+          asset.electricityStatus === 'Voltage Drop');
+      const ringColor = isUtilityCritical
+        ? '#f43f5e'
+        : isUtilityWarning
+          ? '#f59e0b'
+          : CONDITION_HEX[asset.condition] ?? '#14b8a6';
       const marker = L.circleMarker([asset.latitude, asset.longitude], {
-        radius: asset.condition === 'Critical' ? 10 : 8,
-        color: CONDITION_HEX[asset.condition] ?? '#14b8a6',
+        radius: isUtilityCritical ? 10 : 8,
+        color: ringColor,
         weight: 2.5,
         fillColor: CATEGORY_COLORS[asset.category] ?? '#14b8a6',
         fillOpacity: 0.9,
@@ -327,7 +355,10 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
           </div>
 
           {selectedAsset && (
-            <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div
+              data-testid="gis-selected-card"
+              className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+            >
               <div className="space-y-1 min-w-0">
                 <p className="font-mono text-xs text-teal-300">
                   DB #{selectedAsset.id} · {selectedAsset.code} · {selectedAsset.category.toUpperCase()}
@@ -340,7 +371,10 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                   <span style={{ color: CONDITION_HEX[selectedAsset.condition] ?? '#cbd5e1' }}>
                     {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
                   </span>{' '}
-                  · Status: {selectedAsset.status} · {selectedAsset.capacityLabel}
+                  · Status: {selectedAsset.status} · Water:{' '}
+                  <span className="font-mono text-slate-200">{selectedAsset.waterStatus}</span> ·
+                  Power:{' '}
+                  <span className="font-mono text-slate-200">{selectedAsset.electricityStatus}</span>
                 </p>
               </div>
               <button
@@ -368,7 +402,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
             {visibleAssets.map((asset) => {
               const active = asset.id === selectedId;
               return (
-                <li key={asset.id} className="py-3">
+                <li key={asset.id} data-testid={`gis-asset-${asset.code}`} className="py-3">
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
@@ -390,6 +424,33 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                           {asset.condition}
                         </span>{' '}
                         · {asset.status}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-mono text-slate-400">
+                        Water:{' '}
+                        <span
+                          className={
+                            asset.waterStatus === 'Shortage' ||
+                            asset.waterStatus === 'Disconnected'
+                              ? 'text-rose-400'
+                              : asset.waterStatus === 'Low Pressure'
+                                ? 'text-amber-300'
+                                : 'text-emerald-300'
+                          }
+                        >
+                          {asset.waterStatus}
+                        </span>{' '}
+                        · Power:{' '}
+                        <span
+                          className={
+                            asset.electricityStatus === 'Outage'
+                              ? 'text-rose-400'
+                              : asset.electricityStatus === 'Voltage Drop'
+                                ? 'text-amber-300'
+                                : 'text-emerald-300'
+                          }
+                        >
+                          {asset.electricityStatus}
+                        </span>
                       </p>
                       <p className="mt-0.5 font-mono text-[11px] text-slate-500">
                         <MapPin className="inline h-3 w-3 mr-1" />

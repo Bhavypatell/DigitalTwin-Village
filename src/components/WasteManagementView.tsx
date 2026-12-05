@@ -46,7 +46,7 @@ export function WasteManagementView({
     () => runWasteAnalysis(village, wasteRecords),
     [village, wasteRecords],
   );
-  const wasteAsset = infrastructure.find((a) => a.code === 'WST-01');
+  const wasteAsset = infrastructure.find((a) => a.code === 'WASTE-001' || a.code === 'WST-01');
 
   const [wardName, setWardName] = useState('');
   const [dailyWasteKg, setDailyWasteKg] = useState(320);

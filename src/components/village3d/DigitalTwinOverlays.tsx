@@ -18,6 +18,7 @@ interface DigitalTwinOverlaysProps {
   hoveredAssetCode: string | null;
   activeCategoryFilter: 'all' | AssetCategory;
   outageSimulated: boolean;
+  waterShortageSimulated?: boolean;
   onSelectAssetCode: (code: string) => void;
 }
 
@@ -152,6 +153,7 @@ export function DigitalTwinOverlays({
   hoveredAssetCode,
   activeCategoryFilter,
   outageSimulated,
+  waterShortageSimulated = false,
   onSelectAssetCode,
 }: DigitalTwinOverlaysProps) {
   const customIndexMap = useMemo(() => {
@@ -209,13 +211,24 @@ export function DigitalTwinOverlays({
               activeCategoryFilter === 'all' || asset.category === activeCategoryFilter;
             if (!matchesFilter) return null;
             const anchor = resolveAssetAnchor(asset, customIndexMap.get(asset.code) ?? 0);
-            const isCritical = asset.condition === 'Critical' || (outageSimulated && asset.code === 'ELC-01');
-            const isWarning = !isCritical && (asset.condition === 'Moderate' || asset.status === 'Maintenance Required');
+            const isCritical =
+              asset.condition === 'Critical' ||
+              asset.waterStatus === 'Disconnected' ||
+              asset.waterStatus === 'Shortage' ||
+              asset.electricityStatus === 'Outage' ||
+              (outageSimulated && asset.code === 'TRANSFORMER-001') ||
+              (waterShortageSimulated && asset.code === 'WATER-TANK-001');
+            const isWarning =
+              !isCritical &&
+              (asset.condition === 'Moderate' ||
+                asset.status === 'Maintenance Required' ||
+                asset.waterStatus === 'Low Pressure' ||
+                asset.electricityStatus === 'Voltage Drop');
             const hex = isCritical ? '#EF4444' : isWarning ? '#F59E0B' : '#10B981';
 
             return (
               <group
-                key={asset.id}
+                key={asset.code}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectAssetCode(asset.code);
@@ -259,18 +272,42 @@ export function DigitalTwinOverlays({
       {outageSimulated && (
         <group name="outage-alert-ring">
           {assets
-            .filter((a) => a.code === 'ELC-01' || a.code === 'ENG-01')
+            .filter((a) => a.code === 'TRANSFORMER-001' || a.code === 'SOLAR-001')
             .map((a) => {
               const anchor = resolveAssetAnchor(a, customIndexMap.get(a.code) ?? 0);
               return (
                 <SitePerimeterFrame
-                  key={`outage-${a.id}`}
+                  key={`outage-${a.code}`}
                   x={anchor.x}
                   z={anchor.z}
                   width={anchor.width + 1.2}
                   depth={anchor.depth + 1.2}
-                  color={a.code === 'ELC-01' ? '#EF4444' : '#F59E0B'}
+                  color={a.code === 'TRANSFORMER-001' ? '#EF4444' : '#F59E0B'}
                   y={0.3}
+                  thickness={0.48}
+                  opacity={1}
+                />
+              );
+            })}
+        </group>
+      )}
+
+      {/* Active Water Shortage Simulation Ring on Water Tank & Treatment Facility */}
+      {waterShortageSimulated && (
+        <group name="water-shortage-sim-ring">
+          {assets
+            .filter((a) => a.code === 'WATER-TANK-001' || a.code === 'TREATMENT-001')
+            .map((a) => {
+              const anchor = resolveAssetAnchor(a, customIndexMap.get(a.code) ?? 0);
+              return (
+                <SitePerimeterFrame
+                  key={`wsim-${a.code}`}
+                  x={anchor.x}
+                  z={anchor.z}
+                  width={anchor.width + 1.4}
+                  depth={anchor.depth + 1.4}
+                  color="#EF4444"
+                  y={0.32}
                   thickness={0.48}
                   opacity={1}
                 />
@@ -359,17 +396,28 @@ export function DigitalTwinOverlays({
             />
           ))}
           {assets
-            .filter((a) => a.category === 'water' || a.code === 'DRN-01')
+            .filter(
+              (a) =>
+                a.category === 'water' ||
+                a.code === 'DRAINAGE-001' ||
+                a.waterStatus !== 'Available',
+            )
             .map((a) => {
-              const anchor = resolveAssetAnchor(a);
+              const anchor = resolveAssetAnchor(a, customIndexMap.get(a.code) ?? 0);
+              const isSevere =
+                a.condition === 'Critical' ||
+                a.waterStatus === 'Disconnected' ||
+                a.waterStatus === 'Shortage' ||
+                (waterShortageSimulated && a.code === 'WATER-TANK-001');
+              const isWarn = !isSevere && a.waterStatus === 'Low Pressure';
               return (
                 <SitePerimeterFrame
-                  key={a.id}
+                  key={a.code}
                   x={anchor.x}
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={a.condition === 'Critical' ? '#EF4444' : '#0EA5E9'}
+                  color={isSevere ? '#EF4444' : isWarn ? '#F59E0B' : '#0EA5E9'}
                   y={0.24}
                   thickness={0.42}
                 />
@@ -424,17 +472,24 @@ export function DigitalTwinOverlays({
             </group>
           ))}
           {assets
-            .filter((a) => a.category === 'energy')
+            .filter(
+              (a) =>
+                a.category === 'energy' ||
+                (a.electricityStatus !== 'Connected' && a.electricityStatus !== 'Solar Backup'),
+            )
             .map((a) => {
-              const anchor = resolveAssetAnchor(a);
+              const anchor = resolveAssetAnchor(a, customIndexMap.get(a.code) ?? 0);
+              const isOutage =
+                a.electricityStatus === 'Outage' ||
+                (outageSimulated && a.code === 'TRANSFORMER-001');
               return (
                 <SitePerimeterFrame
-                  key={a.id}
+                  key={a.code}
                   x={anchor.x}
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={outageSimulated && a.code === 'ELC-01' ? '#EF4444' : '#F59E0B'}
+                  color={isOutage ? '#EF4444' : '#F59E0B'}
                   y={0.24}
                   thickness={0.4}
                 />

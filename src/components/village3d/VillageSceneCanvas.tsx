@@ -34,12 +34,15 @@ interface VillageSceneCanvasProps {
   hoveredAssetCode: string | null;
   activeCategoryFilter: 'all' | AssetCategory;
   outageSimulated: boolean;
+  waterShortageSimulated?: boolean;
   waterLevelPct: number;
   cameraRequest: CameraRequest | null;
   onSelectAssetCode: (code: string) => void;
   onHoverAssetCode: (code: string | null) => void;
   onWebglError: (message: string | null) => void;
 }
+
+let globalCanvasMountCount = 0;
 
 declare global {
   interface Window {
@@ -48,6 +51,10 @@ declare global {
       visualizationMode: DigitalTwinMode;
       selectedAssetCode: string | null;
       cameraPos: [number, number, number];
+      canvasMountCount?: number;
+      renderedAssetCodes?: string[];
+      waterShortageSimulated?: boolean;
+      outageSimulated?: boolean;
     };
   }
 }
@@ -201,9 +208,11 @@ function DualCameraRig({
 
   const publishDebugState = () => {
     window.__village3dState = {
+      ...(window.__village3dState ?? {}),
       navigationMode,
       visualizationMode,
       selectedAssetCode,
+      canvasMountCount: globalCanvasMountCount,
       cameraPos: [
         Number(camera.position.x.toFixed(2)),
         Number(camera.position.y.toFixed(2)),
@@ -432,6 +441,7 @@ function VillageSceneContent({
   hoveredAssetCode,
   activeCategoryFilter,
   outageSimulated,
+  waterShortageSimulated,
   waterLevelPct,
   cameraRequest,
   isSoftwareGl,
@@ -461,16 +471,30 @@ function VillageSceneContent({
   }, [hoveredAssetCode, navigationMode, gl]);
 
   useEffect(() => {
+    window.__village3dState = {
+      ...(window.__village3dState ?? {
+        navigationMode,
+        visualizationMode,
+        selectedAssetCode,
+        cameraPos: DEFAULT_ISOMETRIC_CAMERA.position,
+      }),
+      canvasMountCount: globalCanvasMountCount,
+      renderedAssetCodes: assets.map((a) => a.code),
+      waterShortageSimulated,
+      outageSimulated,
+    };
     invalidate();
   }, [
     assets,
     projects,
     visualizationMode,
     lightingMode,
+    navigationMode,
     selectedAssetCode,
     hoveredAssetCode,
     activeCategoryFilter,
     outageSimulated,
+    waterShortageSimulated,
     waterLevelPct,
     invalidate,
   ]);
@@ -513,6 +537,7 @@ function VillageSceneContent({
         hoveredAssetCode={hoveredAssetCode}
         activeCategoryFilter={activeCategoryFilter}
         outageSimulated={outageSimulated}
+        waterShortageSimulated={waterShortageSimulated}
         onSelectAssetCode={onSelectAssetCode}
       />
     </>
@@ -558,6 +583,7 @@ export function VillageSceneCanvas(props: VillageSceneCanvasProps) {
         powerPreference: 'high-performance',
       }}
       onCreated={({ gl }) => {
+        globalCanvasMountCount += 1;
         gl.outputColorSpace = THREE.SRGBColorSpace;
         const dom = gl.domElement;
         const onLost = (e: Event) => {

@@ -789,32 +789,32 @@ export function VillageTerrainAndRoads({
           key={seg.id}
           seg={seg}
           textures={textures}
-          onSelect={() => onSelectAssetCode('RDS-01')}
-          onHover={(h) => onHoverAssetCode(h ? 'RDS-01' : null)}
+          onSelect={() => onSelectAssetCode('ROAD-001')}
+          onHover={(h) => onHoverAssetCode(h ? 'ROAD-001' : null)}
         />
       ))}
 
       <RoadsideDrainageChannels
         textures={textures}
-        onSelect={() => onSelectAssetCode('DRN-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'DRN-01' : null)}
+        onSelect={() => onSelectAssetCode('DRAINAGE-001')}
+        onHover={(h) => onHoverAssetCode(h ? 'DRAINAGE-001' : null)}
       />
 
       <Crosswalks />
-      <CentralRoundabout textures={textures} onSelect={() => onSelectAssetCode('RDS-01')} />
+      <CentralRoundabout textures={textures} onSelect={() => onSelectAssetCode('ROAD-001')} />
 
       <VillageEntranceGateway
         textures={textures}
-        onSelect={() => onSelectAssetCode('RDS-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'RDS-01' : null)}
+        onSelect={() => onSelectAssetCode('ROAD-001')}
+        onHover={(h) => onHoverAssetCode(h ? 'ROAD-001' : null)}
       />
 
       <CommunityGardenPark textures={textures} />
 
       <AgriculturalFields
         textures={textures}
-        onSelect={() => onSelectAssetCode('AGR-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'AGR-01' : null)}
+        onSelect={() => onSelectAssetCode('FARM-001')}
+        onHover={(h) => onHoverAssetCode(h ? 'FARM-001' : null)}
       />
 
       <InstancedVillageTrees />
@@ -822,14 +822,14 @@ export function VillageTerrainAndRoads({
       <InstancedStreetlights
         lightingMode={lightingMode}
         outageSimulated={outageSimulated}
-        onSelect={() => onSelectAssetCode('ENG-02')}
-        onHover={(h) => onHoverAssetCode(h ? 'ENG-02' : null)}
+        onSelect={() => onSelectAssetCode('STREETLIGHT-001')}
+        onHover={(h) => onHoverAssetCode(h ? 'STREETLIGHT-001' : null)}
       />
 
       <UtilityElectricityPoles
         outageSimulated={outageSimulated}
-        onSelect={() => onSelectAssetCode('ELC-01')}
-        onHover={(h) => onHoverAssetCode(h ? 'ELC-01' : null)}
+        onSelect={() => onSelectAssetCode('TRANSFORMER-001')}
+        onHover={(h) => onHoverAssetCode(h ? 'TRANSFORMER-001' : null)}
       />
     </group>
   );

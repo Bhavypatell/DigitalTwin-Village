@@ -27,8 +27,43 @@ export type AssetCategory =
 export type ConditionLevel = 'Optimal' | 'Good' | 'Moderate' | 'Critical';
 export type PriorityLevel = 'Low' | 'Medium' | 'High' | 'Urgent';
 export type ProjectStatus = 'Operational' | 'Planned' | 'In Progress' | 'Maintenance Required';
+export type WaterSupplyStatus = 'Available' | 'Low Pressure' | 'Shortage' | 'Disconnected';
+export type ElectricitySupplyStatus = 'Connected' | 'Solar Backup' | 'Voltage Drop' | 'Outage';
 export type AlertSeverity = 'Critical' | 'Warning' | 'Info';
 export type AlertStatus = 'Open' | 'Acknowledged' | 'Resolved';
+export type ConnectionStatus = 'Connected' | 'Reconnecting' | 'Offline';
+
+export type RealtimeEventType =
+  | 'sync.connected'
+  | 'infrastructure.created'
+  | 'infrastructure.updated'
+  | 'infrastructure.deleted'
+  | 'water.updated'
+  | 'electricity.updated'
+  | 'population.updated'
+  | 'simulation.completed'
+  | 'alert.created'
+  | 'alert.resolved'
+  | 'snapshot.reset';
+
+export interface RealtimeEventEnvelope<TPayload = Record<string, unknown>> {
+  eventId: number;
+  type: RealtimeEventType;
+  version: number;
+  timestamp: string;
+  payload: TPayload;
+}
+
+export interface ActiveSimulationRecord {
+  id: number;
+  villageId: number;
+  simulationType: 'water' | 'electricity' | 'whatif';
+  label: string;
+  isSimulated: true;
+  inputs: WaterSimulationInput | Record<string, unknown>;
+  outputs: WaterSimulationResult | Record<string, unknown>;
+  createdAt: string;
+}
 
 export interface VillageProfile {
   id: number;
@@ -54,6 +89,7 @@ export interface VillageProfile {
   allocatedBudgetInr: number;
   dailyWasteKg: number;
   wasteRecycledPct: number;
+  syncVersion: number;
   updatedAt: string;
 }
 
@@ -77,6 +113,11 @@ export interface InfrastructureAsset {
   conditionScore: number; // 0 - 100
   priority: PriorityLevel;
   status: ProjectStatus;
+  waterStatus: WaterSupplyStatus;
+  electricityStatus: ElectricitySupplyStatus;
+  wardName: string;
+  occupants: number;
+  hasSolarRoof: boolean;
   capacityLabel: string;
   utilizationPct: number;
   latitude: number;
@@ -85,6 +126,8 @@ export interface InfrastructureAsset {
   sceneZ: number;
   notes: string;
   lastInspected: string;
+  version: number;
+  updatedAt: string;
 }
 
 export interface WaterResource {
@@ -401,6 +444,7 @@ export interface ActivityLogItem {
 }
 
 export interface VillageSnapshot {
+  syncVersion: number;
   village: VillageProfile;
   households: HouseholdWardRecord[];
   infrastructure: InfrastructureAsset[];
@@ -413,6 +457,7 @@ export interface VillageSnapshot {
   developmentProjects: DevelopmentProject[];
   budgetItems: BudgetItem[];
   scenarios: SimulationScenario[];
+  activeWaterSimulation: ActiveSimulationRecord | null;
   recommendations: AIRecommendationRecord[];
   runtime: {
     databaseEngine: string;

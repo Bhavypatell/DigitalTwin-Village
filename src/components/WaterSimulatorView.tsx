@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Droplets,
+  Play,
   RotateCcw,
   Save,
   Sliders,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -23,13 +26,21 @@ import {
   formatInr,
   runWaterSimulation,
 } from '../lib/simulation';
-import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
+import type {
+  VillageSnapshot,
+  WaterSimulationInput,
+  WaterSimulationResult,
+} from '../lib/types';
 
 interface WaterSimulatorViewProps {
   snapshot: VillageSnapshot;
   simInput: WaterSimulationInput;
   onChangeSimInput: (next: WaterSimulationInput) => void;
   onApplyToBaseline: (input: WaterSimulationInput) => Promise<void>;
+  onRunBackendSimulation: (
+    payload: WaterSimulationInput & { label?: string },
+  ) => Promise<void>;
+  onClearBackendSimulation: () => Promise<void>;
   onUpdateStorage: (payload: {
     waterStorageCapacityLiters: number;
     currentWaterStorageLiters: number;
@@ -48,6 +59,8 @@ export function WaterSimulatorView({
   simInput,
   onChangeSimInput,
   onApplyToBaseline,
+  onRunBackendSimulation,
+  onClearBackendSimulation,
   onUpdateStorage,
   onSaveScenario,
   onDeleteScenario,
@@ -57,10 +70,15 @@ export function WaterSimulatorView({
   const [scenarioCapex, setScenarioCapex] = useState('1850000');
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [runningSim, setRunningSim] = useState(false);
   const [storageLiters, setStorageLiters] = useState(snapshot.village.currentWaterStorageLiters);
   const [savingStorage, setSavingStorage] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStorageLiters(snapshot.village.currentWaterStorageLiters);
+  }, [snapshot.village.currentWaterStorageLiters]);
 
   const result = runWaterSimulation(simInput, 2026);
   const storageStats = computeWaterStorageMetrics(
@@ -155,6 +173,67 @@ export function WaterSimulatorView({
     }
   };
 
+  const handleRunShortageSimulation = async () => {
+    setRunningSim(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    const shortageInput: WaterSimulationInput = {
+      population: simInput.population,
+      consumptionPerPersonLpd: Math.max(simInput.consumptionPerPersonLpd, 75),
+      availableSupplyLpd: Math.min(simInput.availableSupplyLpd, 245000),
+      distributionLossPct: Math.max(simInput.distributionLossPct, 28),
+      annualGrowthRatePct: simInput.annualGrowthRatePct,
+    };
+    try {
+      onChangeSimInput(shortageInput);
+      await onRunBackendSimulation({
+        ...shortageInput,
+        label: 'Severe Water Shortage Simulation',
+      });
+      setFeedback(
+        'Water shortage simulation persisted in SQLite & broadcast to Dashboard, 3D Twin, and Smart Alerts.',
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to run simulation.');
+    } finally {
+      setRunningSim(false);
+    }
+  };
+
+  const handleRunCustomSimulation = async () => {
+    setRunningSim(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await onRunBackendSimulation({
+        ...simInput,
+        label: 'Custom Water Simulation',
+      });
+      setFeedback(
+        'Simulation executed on backend and synchronized across Dashboard, 3D Village, and Alerts.',
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to run simulation.');
+    } finally {
+      setRunningSim(false);
+    }
+  };
+
+  const handleClearSimulation = async () => {
+    setRunningSim(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await onClearBackendSimulation();
+      resetToVillage();
+      setFeedback('Active simulation cleared. All modules restored to Measured Baseline.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to clear simulation.');
+    } finally {
+      setRunningSim(false);
+    }
+  };
+
   const statusTone =
     result.stressCategory === 'Critical Deficit'
       ? 'text-rose-400'
@@ -164,26 +243,48 @@ export function WaterSimulatorView({
           ? 'text-cyan-300'
           : 'text-teal-300';
 
+  const activeSim = snapshot.activeWaterSimulation;
+
   return (
     <div className="space-y-8">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
         <div>
           <p className="text-xs font-medium text-cyan-300/90">
-            Deterministic Hydrological Engine · Real-Time Calculations
+            Deterministic Hydrological Engine · Real-Time Backend Sync (SSE)
           </p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
             Water Management Simulator
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Adjust population, per-capita demand, source supply, network leakage, and growth rate to
-            model daily deficits and 5/10/20-year capacity requirements.
+            Run authoritative water shortage simulations across the 3D Digital Twin, Dashboard, and
+            Smart Alerts while keeping Measured Baseline data distinct from Simulated runs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            data-testid="btn-run-water-shortage"
+            onClick={handleRunShortageSimulation}
+            disabled={runningSim}
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            {runningSim ? 'Running...' : 'Run Water Shortage Simulation'}
+          </button>
+          <button
+            type="button"
+            data-testid="btn-run-current-sim"
+            onClick={handleRunCustomSimulation}
+            disabled={runningSim}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-400 disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Broadcast Sliders
+          </button>
           <button
             type="button"
             onClick={resetToVillage}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#111F35] border border-slate-700/80 px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-cyan-400/50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#111F35] border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-200 hover:border-cyan-400/50 transition-colors whitespace-nowrap"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset Baseline
           </button>
@@ -191,13 +292,41 @@ export function WaterSimulatorView({
             type="button"
             onClick={handleApplyBaseline}
             disabled={applying}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/20 border border-cyan-500/40 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {applying ? 'Applying...' : 'Apply to Village Baseline'}
+            {applying ? 'Applying...' : 'Commit Baseline'}
           </button>
         </div>
       </section>
+
+      {activeSim && (() => {
+        const simOut = activeSim.outputs as WaterSimulationResult;
+        return (
+          <div
+            data-testid="active-water-sim-banner"
+            className="rounded-xl bg-rose-500/10 border border-rose-500/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div className="text-xs text-rose-100">
+              <span className="font-mono font-semibold text-rose-300 mr-2">SIMULATED STATE ACTIVE</span>
+              <span>
+                {activeSim.label}: {simOut.waterAvailabilityPct}% availability ·{' '}
+                {(simOut.dailyShortageLpd / 1000).toFixed(1)} kL/day deficit (distinct from
+                Measured Baseline)
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="btn-clear-sim"
+              onClick={handleClearSimulation}
+              disabled={runningSim}
+              className="inline-flex items-center gap-1 rounded-md bg-slate-900 border border-rose-500/40 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20 whitespace-nowrap shrink-0"
+            >
+              <X className="h-3.5 w-3.5" /> Clear Simulation
+            </button>
+          </div>
+        );
+      })()}
 
       {feedback && (
         <div className="rounded-lg bg-teal-500/10 border border-teal-500/30 px-4 py-3 text-xs text-teal-200">

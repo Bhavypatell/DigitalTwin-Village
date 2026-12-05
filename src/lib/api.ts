@@ -1,15 +1,21 @@
 import type {
+  ActiveSimulationRecord,
   AlertStatus,
   AssetCategory,
   BudgetItem,
   ConditionLevel,
+  ElectricitySupplyStatus,
+  InfrastructureAsset,
   PriorityLevel,
   ProjectStatus,
+  SmartAlert,
   TransformerUnit,
   VillageProfile,
   VillageSnapshot,
   WasteRecord,
   WaterSimulationInput,
+  WaterSimulationResult,
+  WaterSupplyStatus,
 } from './types';
 
 async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
@@ -26,6 +32,15 @@ async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
 
 export async function fetchVillageSnapshot(): Promise<VillageSnapshot> {
   return requestJSON<VillageSnapshot>('/api/snapshot');
+}
+
+export async function fetchInfrastructureAsset(idOrCode: number | string): Promise<{
+  ok: boolean;
+  syncVersion: number;
+  asset: InfrastructureAsset;
+  relatedAlerts: SmartAlert[];
+}> {
+  return requestJSON(`/api/infrastructure/${encodeURIComponent(String(idOrCode))}`);
 }
 
 export async function updateVillageProfile(
@@ -67,6 +82,11 @@ export interface InfrastructurePayload {
   conditionScore: number;
   priority: PriorityLevel;
   status: ProjectStatus;
+  waterStatus?: WaterSupplyStatus;
+  electricityStatus?: ElectricitySupplyStatus;
+  wardName?: string;
+  occupants?: number;
+  hasSolarRoof?: boolean;
   capacityLabel: string;
   utilizationPct: number;
   latitude?: number;
@@ -74,11 +94,12 @@ export interface InfrastructurePayload {
   sceneX?: number;
   sceneZ?: number;
   notes: string;
+  expectedVersion?: number;
 }
 
 export async function createInfrastructure(
   payload: InfrastructurePayload,
-): Promise<{ id: number; snapshot: VillageSnapshot }> {
+): Promise<{ id: number; version: number; asset: InfrastructureAsset | null; snapshot: VillageSnapshot }> {
   return requestJSON('/api/infrastructure', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -86,17 +107,21 @@ export async function createInfrastructure(
 }
 
 export async function updateInfrastructure(
-  id: number,
+  idOrCode: number | string,
   payload: Partial<InfrastructurePayload>,
-): Promise<{ snapshot: VillageSnapshot }> {
-  return requestJSON(`/api/infrastructure/${id}`, {
+): Promise<{ version: number; asset: InfrastructureAsset | null; snapshot: VillageSnapshot }> {
+  return requestJSON(`/api/infrastructure/${encodeURIComponent(String(idOrCode))}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
 }
 
-export async function deleteInfrastructure(id: number): Promise<{ snapshot: VillageSnapshot }> {
-  return requestJSON(`/api/infrastructure/${id}`, { method: 'DELETE' });
+export async function deleteInfrastructure(
+  idOrCode: number | string,
+): Promise<{ id: number; code: string; version: number; snapshot: VillageSnapshot }> {
+  return requestJSON(`/api/infrastructure/${encodeURIComponent(String(idOrCode))}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function updateTransformer(
@@ -145,6 +170,32 @@ export async function updateAlertStatus(
   return requestJSON(`/api/alerts/${id}`, {
     method: 'PUT',
     body: JSON.stringify({ status }),
+  });
+}
+
+export async function runBackendWaterSimulation(
+  payload: WaterSimulationInput & { label?: string },
+): Promise<{
+  ok: boolean;
+  simulationId: number;
+  version: number;
+  result: WaterSimulationResult;
+  activeWaterSimulation: ActiveSimulationRecord | null;
+  snapshot: VillageSnapshot;
+}> {
+  return requestJSON('/api/simulations/run', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function clearActiveWaterSimulation(): Promise<{
+  ok: boolean;
+  version: number;
+  snapshot: VillageSnapshot;
+}> {
+  return requestJSON('/api/simulations/active', {
+    method: 'DELETE',
   });
 }
 

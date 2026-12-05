@@ -30,9 +30,13 @@ import {
 import type {
   AssetCategory,
   ConditionLevel,
+  ElectricitySupplyStatus,
+  InfrastructureAsset,
   ProjectStatus,
   VillageSnapshot,
   WaterSimulationInput,
+  WaterSimulationResult,
+  WaterSupplyStatus,
 } from '../lib/types';
 import {
   getCameraRequestForAsset,
@@ -47,9 +51,16 @@ interface Village3DViewProps {
   initialFocusAssetId: number | null;
   onClearInitialFocus: () => void;
   onEditInRegistry: () => void;
+  onFetchLatestAsset?: (idOrCode: number | string) => Promise<InfrastructureAsset | null>;
   onQuickUpdateAsset: (
     id: number,
-    payload: { condition: ConditionLevel; conditionScore: number; status: ProjectStatus },
+    payload: {
+      condition: ConditionLevel;
+      conditionScore: number;
+      status: ProjectStatus;
+      waterStatus?: WaterSupplyStatus;
+      electricityStatus?: ElectricitySupplyStatus;
+    },
   ) => Promise<void>;
   onToggleOutage: (outageSimulated: boolean) => Promise<void>;
 }
@@ -81,14 +92,14 @@ const CATEGORY_FILTERS: Array<{ id: 'all' | AssetCategory; label: string }> = [
 ];
 
 const QUICK_LANDMARKS: Array<{ code: string; label: string }> = [
-  { code: 'WTR-01', label: 'Water Tank' },
-  { code: 'WTR-02', label: 'Treatment' },
-  { code: 'EDU-01', label: 'School' },
-  { code: 'HLT-01', label: 'Hospital' },
-  { code: 'ELC-01', label: 'Transformer' },
-  { code: 'ENG-01', label: 'Solar Plant' },
-  { code: 'DRN-01', label: 'Drainage' },
-  { code: 'WST-01', label: 'Waste Center' },
+  { code: 'HOUSE-001', label: 'HOUSE-001' },
+  { code: 'WATER-TANK-001', label: 'Water Tank' },
+  { code: 'TREATMENT-001', label: 'Treatment' },
+  { code: 'SCHOOL-001', label: 'School' },
+  { code: 'HOSPITAL-001', label: 'Hospital' },
+  { code: 'TRANSFORMER-001', label: 'Transformer' },
+  { code: 'SOLAR-001', label: 'Solar Plant' },
+  { code: 'WASTE-001', label: 'Waste Center' },
 ];
 
 export function Village3DView({
@@ -97,21 +108,30 @@ export function Village3DView({
   initialFocusAssetId,
   onClearInitialFocus,
   onEditInRegistry,
+  onFetchLatestAsset,
   onQuickUpdateAsset,
   onToggleOutage,
 }: Village3DViewProps) {
   const assets = snapshot.infrastructure;
   const projects = snapshot.developmentProjects;
   const outageSimulated = snapshot.village.outageSimulated;
+  const activeBackendWaterSim = snapshot.activeWaterSimulation;
 
+  const effectiveWaterInput =
+    (activeBackendWaterSim?.inputs as WaterSimulationInput | undefined) ?? activeWaterSim;
   const waterSimResult = useMemo(
-    () => runWaterSimulation(activeWaterSim),
-    [activeWaterSim],
+    () =>
+      (activeBackendWaterSim?.outputs as WaterSimulationResult | undefined) ??
+      runWaterSimulation(effectiveWaterInput),
+    [activeBackendWaterSim, effectiveWaterInput],
   );
   const waterLevelPct = Math.max(
     18,
     Math.min(100, Math.round(waterSimResult.waterAvailabilityPct)),
   );
+  const waterShortageSimulated =
+    Boolean(activeBackendWaterSim) &&
+    (waterSimResult.dailyShortageLpd > 0 || waterSimResult.waterAvailabilityPct < 88);
 
   const initialAsset = useMemo(
     () => (initialFocusAssetId ? assets.find((a) => a.id === initialFocusAssetId) ?? null : null),
@@ -139,16 +159,40 @@ export function Village3DView({
     [assets, selectedAssetCode],
   );
 
+  // Clear selection cleanly if the selected asset is deleted via SQLite/SSE
+  useEffect(() => {
+    if (selectedAssetCode && !selectedAsset) {
+      setSelectedAssetCode(null);
+    }
+  }, [selectedAssetCode, selectedAsset]);
+
   const [editCondition, setEditCondition] = useState<ConditionLevel>('Good');
   const [editStatus, setEditStatus] = useState<ProjectStatus>('Operational');
+  const [editWaterStatus, setEditWaterStatus] = useState<WaterSupplyStatus>('Available');
+  const [editElectricityStatus, setEditElectricityStatus] =
+    useState<ElectricitySupplyStatus>('Connected');
 
   useEffect(() => {
     if (selectedAsset) {
       setEditCondition(selectedAsset.condition);
       setEditStatus(selectedAsset.status);
+      setEditWaterStatus(selectedAsset.waterStatus);
+      setEditElectricityStatus(selectedAsset.electricityStatus);
       setQuickSavedMsg(null);
     }
   }, [selectedAsset]);
+
+  const relatedAlerts = useMemo(() => {
+    if (!selectedAsset) return [];
+    return snapshot.alerts.filter(
+      (alert) =>
+        alert.status !== 'Resolved' &&
+        (alert.relatedAssetId === selectedAsset.id ||
+          alert.relatedAssetCode === selectedAsset.code ||
+          alert.title.includes(selectedAsset.code) ||
+          alert.detail.includes(selectedAsset.code)),
+    );
+  }, [selectedAsset, snapshot.alerts]);
 
   const filteredAssets = useMemo(
     () =>
@@ -161,7 +205,9 @@ export function Village3DView({
   const selectedMetrics = useMemo(
     () =>
       selectedAsset
-        ? buildAssetInspectorMetrics(selectedAsset, snapshot, waterSimResult)
+        ? buildAssetInspectorMetrics(selectedAsset, snapshot, waterSimResult).filter(
+            (m) => m.label !== 'Water Availability' && m.label !== 'Electricity Status',
+          )
         : [],
     [selectedAsset, snapshot, waterSimResult],
   );
@@ -189,12 +235,15 @@ export function Village3DView({
       const match = assets.find((a) => a.code === code);
       if (!match) return;
       setSelectedAssetCode(match.code);
+      if (onFetchLatestAsset) {
+        void onFetchLatestAsset(match.code);
+      }
       if (navigationMode === 'orbit') {
         requestCounterRef.current += 1;
         setCameraRequest(getCameraRequestForAsset(match, requestCounterRef.current));
       }
     },
-    [assets, navigationMode],
+    [assets, navigationMode, onFetchLatestAsset],
   );
 
   const handleResetCamera = useCallback(() => {
@@ -232,8 +281,10 @@ export function Village3DView({
         condition: editCondition,
         conditionScore: scoreMap[editCondition],
         status: editStatus,
+        waterStatus: editWaterStatus,
+        electricityStatus: editElectricityStatus,
       });
-      setQuickSavedMsg('Synced to SQLite & 3D Twin');
+      setQuickSavedMsg('Synced to SQLite & Live Twin');
     } finally {
       setSavingQuickEdit(false);
     }
@@ -273,6 +324,16 @@ export function Village3DView({
         </>
       );
     }
+    if (waterShortageSimulated && activeBackendWaterSim) {
+      return (
+        <>
+          <span className="font-semibold text-rose-400">SIMULATED WATER SHORTAGE:</span>{' '}
+          <span className="text-slate-200">
+            {activeBackendWaterSim.label} · Tank Reserve {waterLevelPct}% (Simulated vs Baseline)
+          </span>
+        </>
+      );
+    }
     switch (visualizationMode) {
       case 'health':
         return (
@@ -290,7 +351,7 @@ export function Village3DView({
             <span className="text-blue-300">Treated Main</span> ·{' '}
             <span className="text-sky-300">Distribution</span> ·{' '}
             <span className="text-rose-400">
-              Riser Leak ({activeWaterSim.distributionLossPct.toFixed(1)}% loss)
+              Riser Leak ({effectiveWaterInput.distributionLossPct.toFixed(1)}% loss)
             </span>
           </>
         );
@@ -329,7 +390,17 @@ export function Village3DView({
           </>
         );
     }
-  }, [outageSimulated, visualizationMode, activeWaterSim.distributionLossPct, snapshot.village, projects.length, assets.length]);
+  }, [
+    outageSimulated,
+    waterShortageSimulated,
+    activeBackendWaterSim,
+    waterLevelPct,
+    visualizationMode,
+    effectiveWaterInput.distributionLossPct,
+    snapshot.village,
+    projects.length,
+    assets.length,
+  ]);
 
   return (
     <div className="space-y-4">
@@ -385,6 +456,8 @@ export function Village3DView({
         data-lighting-mode={lightingMode}
         data-category-filter={activeCategoryFilter}
         data-selected-asset={selectedAsset?.code ?? 'none'}
+        data-water-level-pct={waterLevelPct}
+        data-water-simulated={waterShortageSimulated ? 'true' : 'false'}
         className="relative h-[640px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#D4E4F2]"
       >
         {/* Dedicated Isolated R3F Canvas Layer */}
@@ -399,6 +472,7 @@ export function Village3DView({
             hoveredAssetCode={hoveredAssetCode}
             activeCategoryFilter={activeCategoryFilter}
             outageSimulated={outageSimulated}
+            waterShortageSimulated={waterShortageSimulated}
             waterLevelPct={waterLevelPct}
             cameraRequest={cameraRequest}
             onSelectAssetCode={handleSelectAssetCode}
@@ -498,16 +572,16 @@ export function Village3DView({
         {selectedAsset && (
           <div
             data-testid="asset-inspector-card"
-            className="absolute top-16 left-4 z-10 w-[355px] max-w-[calc(100%-2rem)] max-h-[calc(100%-9rem)] overflow-y-auto rounded-xl bg-[#0A1324]/95 border border-slate-700/90 p-4 shadow-2xl"
+            className="absolute top-16 left-4 z-10 w-[355px] max-w-[calc(100%-2rem)] max-h-[calc(100%-13.5rem)] overflow-y-auto rounded-xl bg-[#0A1324]/95 border border-slate-700/90 p-4 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-mono text-teal-300">
                   <span>DB #{selectedAsset.id}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedAsset.code}</span>
+                  <span data-testid="inspector-asset-code">{selectedAsset.code}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedAsset.category.toUpperCase()}</span>
+                  <span>v{selectedAsset.version}</span>
                 </div>
                 <h2 className="mt-0.5 font-display text-base font-semibold text-white leading-snug">
                   {selectedAsset.name}
@@ -532,6 +606,7 @@ export function Village3DView({
               <div>
                 <span className="text-slate-400">Condition: </span>
                 <span
+                  data-testid="inspector-condition"
                   className={`font-semibold ${
                     selectedAsset.condition === 'Critical'
                       ? 'text-rose-400'
@@ -545,8 +620,62 @@ export function Village3DView({
                   {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-300">{selectedAsset.status}</span>
+              <span data-testid="inspector-status" className="font-mono text-[11px] text-slate-300">
+                {selectedAsset.status}
+              </span>
             </div>
+
+            {/* Authoritative Utility Status Strip (Water + Electricity) */}
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400">Water Supply</p>
+                <p
+                  data-testid="inspector-water-status"
+                  className={`mt-0.5 font-mono text-xs font-semibold ${
+                    selectedAsset.waterStatus === 'Disconnected' ||
+                    selectedAsset.waterStatus === 'Shortage'
+                      ? 'text-rose-400'
+                      : selectedAsset.waterStatus === 'Low Pressure'
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                  }`}
+                >
+                  {selectedAsset.waterStatus}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400">Electricity</p>
+                <p
+                  data-testid="inspector-electricity-status"
+                  className={`mt-0.5 font-mono text-xs font-semibold ${
+                    selectedAsset.electricityStatus === 'Outage'
+                      ? 'text-rose-400'
+                      : selectedAsset.electricityStatus === 'Voltage Drop'
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                  }`}
+                >
+                  {selectedAsset.electricityStatus}
+                </p>
+              </div>
+            </div>
+
+            {/* Related Active Alerts for This Asset */}
+            {relatedAlerts.length > 0 && (
+              <div
+                data-testid="inspector-related-alerts"
+                className="mt-2.5 rounded-lg bg-rose-500/10 border border-rose-500/40 px-2.5 py-2 space-y-1"
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                  Active Alerts ({relatedAlerts.length})
+                </p>
+                {relatedAlerts.slice(0, 3).map((alert) => (
+                  <p key={alert.id} className="text-[11px] text-rose-100 leading-snug">
+                    · {alert.title}
+                  </p>
+                ))}
+              </div>
+            )}
 
             {/* Live Connected Domain Metrics */}
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs border-b border-slate-800 pb-3">
@@ -575,7 +704,7 @@ export function Village3DView({
             {/* Quick Live SQLite Status Sync Control */}
             <div className="mt-3 rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 space-y-2">
               <p className="text-[11px] font-medium text-slate-300">
-                Quick Live DB Update (Syncs 3D + Alerts + Dashboard)
+                Quick Live DB Update (Syncs 3D + GIS + Alerts + Dashboard)
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <select
@@ -599,6 +728,32 @@ export function Village3DView({
                   <option value="In Progress">In Progress</option>
                   <option value="Planned">Planned</option>
                   <option value="Maintenance Required">Maintenance Req.</option>
+                </select>
+                <select
+                  aria-label="Update water status"
+                  data-testid="inspector-edit-water"
+                  value={editWaterStatus}
+                  onChange={(e) => setEditWaterStatus(e.target.value as WaterSupplyStatus)}
+                  className="rounded bg-[#08101E] border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:border-teal-400 focus:outline-none"
+                >
+                  <option value="Available">Water: Available</option>
+                  <option value="Low Pressure">Water: Low Pressure</option>
+                  <option value="Shortage">Water: Shortage</option>
+                  <option value="Disconnected">Water: Disconnected</option>
+                </select>
+                <select
+                  aria-label="Update electricity status"
+                  data-testid="inspector-edit-electricity"
+                  value={editElectricityStatus}
+                  onChange={(e) =>
+                    setEditElectricityStatus(e.target.value as ElectricitySupplyStatus)
+                  }
+                  className="rounded bg-[#08101E] border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:border-teal-400 focus:outline-none"
+                >
+                  <option value="Connected">Power: Connected</option>
+                  <option value="Solar Backup">Power: Solar Backup</option>
+                  <option value="Voltage Drop">Power: Voltage Drop</option>
+                  <option value="Outage">Power: Outage</option>
                 </select>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -688,6 +843,7 @@ export function Village3DView({
 
                 <select
                   aria-label="Inspect village asset"
+                  data-testid="select-3d-asset"
                   value={selectedAssetCode ?? ''}
                   onChange={(e) => {
                     const code = e.target.value;

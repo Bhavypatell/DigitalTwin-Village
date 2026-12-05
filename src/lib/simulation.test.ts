@@ -42,8 +42,11 @@ function createMockSnapshot(overrides?: Partial<VillageSnapshot>): VillageSnapsh
       allocatedBudgetInr: 11000000,
       dailyWasteKg: 1455,
       wasteRecycledPct: 68,
+      syncVersion: 1,
       updatedAt: '2026-12-04T00:00:00.000Z',
     },
+    syncVersion: 1,
+    activeWaterSimulation: null,
     households: [
       { id: 1, villageId: 1, wardName: 'Ward 1 — Central', householdCount: 284, pipedWaterConnected: 268, solarRooftopCount: 44, avgMembers: 4.5 },
       { id: 2, villageId: 1, wardName: 'Ward 2 — North', householdCount: 246, pipedWaterConnected: 224, solarRooftopCount: 38, avgMembers: 4.7 },
@@ -52,16 +55,20 @@ function createMockSnapshot(overrides?: Partial<VillageSnapshot>): VillageSnapsh
     ],
     infrastructure: [
       {
-        id: 1, villageId: 1, code: 'WTR-01', name: 'North Elevated Water Tank', category: 'water',
+        id: 1, villageId: 1, code: 'WATER-TANK-001', name: 'North Elevated Water Tank', category: 'water',
         condition: 'Critical', conditionScore: 44, priority: 'Urgent', status: 'Maintenance Required',
+        waterStatus: 'Available', electricityStatus: 'Connected', wardName: 'Utility Zone', occupants: 0, hasSolarRoof: false,
         capacityLabel: '140,000 L ESR', utilizationPct: 96, latitude: 22.5664, longitude: 72.9272,
         sceneX: -14.5, sceneZ: -31.5, notes: 'Riser leakage', lastInspected: '2026-11-18',
+        version: 1, updatedAt: '2026-12-04T00:00:00.000Z',
       },
       {
-        id: 2, villageId: 1, code: 'ELC-01', name: '11kV Distribution Transformer Substation', category: 'energy',
+        id: 2, villageId: 1, code: 'TRANSFORMER-001', name: '11kV Distribution Transformer Substation', category: 'energy',
         condition: 'Moderate', conditionScore: 66, priority: 'High', status: 'Operational',
+        waterStatus: 'Available', electricityStatus: 'Connected', wardName: 'Utility Zone', occupants: 0, hasSolarRoof: false,
         capacityLabel: '500 kVA Dual', utilizationPct: 89, latitude: 22.5629, longitude: 72.9316,
         sceneX: 31.0, sceneZ: 28.0, notes: 'High evening peak', lastInspected: '2026-11-26',
+        version: 1, updatedAt: '2026-12-04T00:00:00.000Z',
       },
     ],
     waterResources: [],
@@ -236,7 +243,7 @@ test('evaluateSmartAlerts detects water, electricity, critical asset, waste, and
   assert.ok(codes.includes('ALT-WATER-STORAGE'));
   assert.ok(codes.includes('ALT-WATER-SHORTAGE'));
   assert.ok(codes.includes('ALT-ELEC-STRESS'));
-  assert.ok(codes.includes('ALT-CRIT-WTR-01'));
+  assert.ok(codes.includes('ALT-CRIT-WATER-TANK-001'));
   assert.ok(codes.includes('ALT-WASTE-LOAD'));
   assert.ok(codes.includes('ALT-BUDGET-OVERRUN'));
 });
