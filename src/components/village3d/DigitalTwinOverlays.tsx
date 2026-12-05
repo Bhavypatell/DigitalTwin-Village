@@ -179,7 +179,7 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#14B8A6"
+            color="#D87943"
             y={0.22}
             thickness={0.4}
             opacity={1}
@@ -195,7 +195,7 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#F8FAFC"
+            color="#F5F3EA"
             y={0.2}
             thickness={0.22}
             opacity={0.78}
@@ -224,7 +224,7 @@ export function DigitalTwinOverlays({
                 asset.status === 'Maintenance Required' ||
                 asset.waterStatus === 'Low Pressure' ||
                 asset.electricityStatus === 'Voltage Drop');
-            const hex = isCritical ? '#EF4444' : isWarning ? '#F59E0B' : '#10B981';
+            const hex = isCritical ? '#C04534' : isWarning ? '#D87943' : '#4D7C5A';
 
             return (
               <group
@@ -387,12 +387,12 @@ export function DigitalTwinOverlays({
               radius={pipe.leaking ? 0.34 : pipe.kind === 'raw' ? 0.28 : 0.24}
               color={
                 pipe.leaking
-                  ? '#EF4444'
+                  ? '#C04534'
                   : pipe.kind === 'raw'
-                    ? '#2563EB'
-                    : '#0EA5E9'
+                    ? '#46657A'
+                    : '#647F91'
               }
-              emissiveIntensity={pipe.leaking ? 0.95 : 0.62}
+              emissiveIntensity={pipe.leaking ? 0.72 : 0.42}
             />
           ))}
           {assets
@@ -417,7 +417,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={isSevere ? '#EF4444' : isWarn ? '#F59E0B' : '#0EA5E9'}
+                  color={isSevere ? '#C04534' : isWarn ? '#D87943' : '#647F91'}
                   y={0.24}
                   thickness={0.42}
                 />
@@ -437,15 +437,15 @@ export function DigitalTwinOverlays({
               color={
                 outageSimulated
                   ? feeder.kind === 'solar-trunk'
-                    ? '#F59E0B'
-                    : '#EF4444'
+                    ? '#D87943'
+                    : '#C04534'
                   : feeder.kind === 'solar-trunk'
-                    ? '#F59E0B'
+                    ? '#D87943'
                     : feeder.kind === 'civic-feed'
-                      ? '#10B981'
-                      : '#FBBF24'
+                      ? '#687354'
+                      : '#C48B4B'
               }
-              emissiveIntensity={outageSimulated ? 0.95 : 0.75}
+              emissiveIntensity={outageSimulated ? 0.72 : 0.5}
             />
           ))}
           {[
@@ -459,14 +459,14 @@ export function DigitalTwinOverlays({
             <group key={idx} position={[px, 0, pz]}>
               <mesh position={[0, 2.6, 0]}>
                 <cylinderGeometry args={[0.12, 0.18, 5.2, 8]} />
-                <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.7} />
+                <meshStandardMaterial color="#4B524A" roughness={0.5} metalness={0.6} />
               </mesh>
               <mesh position={[0, 5.25, 0]}>
                 <octahedronGeometry args={[0.45, 0]} />
                 <meshStandardMaterial
-                  color={outageSimulated ? '#EF4444' : '#F59E0B'}
-                  emissive={outageSimulated ? '#EF4444' : '#F59E0B'}
-                  emissiveIntensity={0.95}
+                  color={outageSimulated ? '#C04534' : '#D87943'}
+                  emissive={outageSimulated ? '#C04534' : '#D87943'}
+                  emissiveIntensity={0.65}
                 />
               </mesh>
             </group>
@@ -489,7 +489,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={isOutage ? '#EF4444' : '#F59E0B'}
+                  color={isOutage ? '#C04534' : '#D87943'}
                   y={0.24}
                   thickness={0.4}
                 />
@@ -505,10 +505,10 @@ export function DigitalTwinOverlays({
             const site = mapProjectToSite(project);
             const siteColor =
               project.status === 'Completed'
-                ? '#10B981'
+                ? '#4D7C5A'
                 : project.status === 'In Progress'
-                  ? '#F59E0B'
-                  : '#38BDF8';
+                  ? '#D87943'
+                  : '#647F91';
             const totalH = 5.0;
             const filledH = Math.max(0.4, (project.progressPct / 100) * totalH);
 

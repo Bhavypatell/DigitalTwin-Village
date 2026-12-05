@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Menu, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
+import { Bell, FileOutput, Menu, Moon, RefreshCw, Sun, Wifi, WifiOff, X } from 'lucide-react';
 import { useVillageStore } from './store/villageStore';
+import { useTheme } from './lib/theme';
 import { NAV_ITEMS, SidebarNav } from './components/SidebarNav';
 import { DashboardView } from './components/DashboardView';
 import { Village3DView } from './components/Village3DView';
@@ -30,6 +31,7 @@ import type {
 } from './lib/types';
 
 export default function App() {
+  const { isDark, toggleTheme } = useTheme();
   const {
     snapshot,
     syncVersion,
@@ -60,6 +62,7 @@ export default function App() {
 
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
   const [focus3DAssetId, setFocus3DAssetId] = useState<number | null>(null);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
 
@@ -313,7 +316,7 @@ export default function App() {
     snapshot?.alerts.filter((a) => a.status !== 'Resolved').length ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#08101E] text-slate-100 flex">
+    <div className="min-h-screen bg-canvas text-ink flex">
       <SidebarNav
         activeSection={activeSection}
         onSelect={setActiveSection}
@@ -322,53 +325,61 @@ export default function App() {
         villageName={snapshot?.village.name ?? 'Sundarpur Model Village'}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        collapsed={railCollapsed}
+        onToggleCollapse={() => setRailCollapsed((c) => !c)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Contextual Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-800/80 bg-[#08101E]/95 px-4 sm:px-8 h-14">
+        {/* Architectural Top Command Strip */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-hairline bg-surface px-4 sm:px-7 h-12">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden rounded-md p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="lg:hidden rounded-[2px] p-1.5 text-ink-secondary hover:bg-surface-alt hover:text-ink"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400 truncate">
-              <span className="font-medium text-slate-300 truncate">
-                {snapshot?.village.name ?? 'DIGITALTWIN VILLAGE'}
+            <div className="flex items-center gap-2 text-xs truncate">
+              <span className="font-mono text-[11px] font-medium text-olive tracking-wider uppercase shrink-0">
+                {activeNavMeta?.code ?? '01'}
               </span>
-              <span aria-hidden="true">/</span>
-              <span className="font-medium text-white truncate">
+              <span className="font-display text-sm font-semibold text-ink truncate">
                 {activeNavMeta?.label ?? 'Overview'}
+              </span>
+              <span className="hidden md:inline text-hairline" aria-hidden="true">
+                /
+              </span>
+              <span className="hidden md:inline font-mono text-[11px] text-ink-muted truncate">
+                {snapshot?.village.name ?? 'Sundarpur Model Village'}
+                {snapshot ? ` · ${snapshot.village.district}, ${snapshot.village.state}` : ''}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            {/* Live SSE Synchronization Status Indicator */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Live SSE Synchronization Status */}
             <div
               data-testid="sync-connection-status"
               data-connection-state={connectionStatus}
               data-sync-version={syncVersion}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-mono whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] font-mono whitespace-nowrap ${
                 connectionStatus === 'Connected'
-                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                  ? 'border-hairline bg-surface-alt text-ok'
                   : connectionStatus === 'Reconnecting'
-                    ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-                    : 'bg-rose-500/10 border-rose-500/40 text-rose-300'
+                    ? 'border-signal-fill/60 bg-signal-fill/10 text-signal'
+                    : 'border-critical/60 bg-critical/10 text-critical'
               }`}
               title={`Real-time SQLite sync (${connectionStatus}, v${syncVersion})`}
             >
               {connectionStatus === 'Offline' ? (
-                <WifiOff className="h-3.5 w-3.5" />
+                <WifiOff className="h-3 w-3" />
               ) : (
-                <Wifi className="h-3.5 w-3.5" />
+                <Wifi className="h-3 w-3" />
               )}
               <span>{connectionStatus}</span>
-              <span className="text-[10px] opacity-75">v{syncVersion}</span>
+              <span className="opacity-70">v{syncVersion}</span>
             </div>
 
             {openAlertsCount > 0 && (
@@ -376,34 +387,57 @@ export default function App() {
                 type="button"
                 data-testid="header-alerts-btn"
                 onClick={() => setActiveSection('dashboard')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:border-rose-400/60 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-signal-fill/50 bg-signal-fill/10 hover:bg-signal-fill/20 px-2.5 py-1 text-[11px] font-mono font-medium text-signal transition-colors whitespace-nowrap"
               >
-                <Bell className="h-3.5 w-3.5 text-rose-400" />
-                {openAlertsCount} Alerts
+                <Bell className="h-3 w-3" />
+                <span>{openAlertsCount} Alerts</span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-testid="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to Light Limestone Mode' : 'Switch to Dark Forest Mode'}
+              title={isDark ? 'Switch to Light Limestone Mode' : 'Switch to Dark Forest Mode'}
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-hairline bg-surface-alt hover:border-hairline-strong px-2.5 py-1 text-[11px] font-mono text-ink transition-colors whitespace-nowrap"
+            >
+              {isDark ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-signal-fill" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-olive" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setActiveSection('reports')}
-              className="rounded-lg bg-[#111F35] border border-slate-700/90 hover:border-teal-400/60 px-3.5 py-1.5 text-xs font-medium text-teal-200 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest hover:opacity-90 px-3 py-1 text-[11px] font-mono font-medium transition-opacity whitespace-nowrap"
             >
-              Export PDF Report
+              <FileOutput className="h-3 w-3" />
+              <span className="hidden sm:inline">Export Report</span>
             </button>
           </div>
         </header>
 
-        {/* Non-blocking sync mutation error toast banner (optimistic rollback feedback) */}
+        {/* Non-blocking sync mutation error banner */}
         {mutationError && (
           <div
             data-testid="sync-error-banner"
-            className="mx-4 sm:mx-8 mt-4 rounded-lg bg-rose-500/10 border border-rose-500/40 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-200"
+            className="mx-4 sm:mx-7 mt-4 rounded-[2px] border border-critical bg-critical/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-critical"
           >
-            <span>{mutationError}</span>
+            <span className="font-mono">{mutationError}</span>
             <button
               type="button"
               onClick={clearMutationError}
               aria-label="Dismiss error"
-              className="rounded p-1 hover:bg-rose-500/20"
+              className="rounded-[2px] p-1 hover:bg-critical/15"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -411,29 +445,29 @@ export default function App() {
         )}
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+        <main className="flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-7 py-6 sm:py-7">
           {loading ? (
-            <div className="space-y-6 animate-pulse">
-              <div className="h-36 rounded-2xl bg-slate-800/60" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="space-y-5">
+              <div className="h-28 rounded-[2px] border border-hairline bg-surface" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                 {Array.from({ length: 8 }).map((_, idx) => (
-                  <div key={idx} className="h-28 rounded-xl bg-slate-800/50" />
+                  <div key={idx} className="h-24 rounded-[2px] border border-hairline bg-surface" />
                 ))}
               </div>
-              <div className="h-72 rounded-xl bg-slate-800/40" />
+              <div className="h-72 rounded-[2px] border border-hairline bg-surface" />
             </div>
           ) : error || !snapshot ? (
-            <div className="rounded-xl bg-[#0E1A2E] border border-rose-500/30 p-8 text-center space-y-4 max-w-lg mx-auto mt-12">
-              <p className="text-base font-semibold text-white">
+            <div className="rounded-[2px] bg-surface border border-critical/50 p-8 text-center space-y-4 max-w-lg mx-auto mt-12">
+              <p className="font-display text-base font-semibold text-ink">
                 Unable to load DigitalTwin Village data
               </p>
-              <p className="text-sm text-slate-400">{error}</p>
+              <p className="text-sm text-ink-muted font-mono">{error}</p>
               <button
                 type="button"
                 onClick={() => void refreshSnapshot(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-400"
+                className="inline-flex items-center gap-2 rounded-[2px] bg-signal-fill px-4 py-2 text-xs font-mono font-semibold text-forest hover:opacity-90"
               >
-                <RefreshCw className="h-4 w-4" /> Retry Connection
+                <RefreshCw className="h-3.5 w-3.5" /> Retry Connection
               </button>
             </div>
           ) : (

@@ -77,21 +77,21 @@ function detectSoftwareGl(): boolean {
   }
 }
 
-/** Lightweight procedural gradient sky dome matching architectural master-plan aesthetics */
+/** Lightweight procedural gradient sky dome matching TERRAFORM 2070 architectural survey aesthetics */
 function ArchitecturalSkyDome({ lightingMode }: { lightingMode: 'day' | 'dusk' }) {
   const geo = useMemo(() => {
     const sphere = new THREE.SphereGeometry(235, 32, 20);
     const pos = sphere.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const top = new THREE.Color(lightingMode === 'day' ? '#7EB2DF' : '#050C18');
-    const horizon = new THREE.Color(lightingMode === 'day' ? '#DCEAF5' : '#162946');
-    const bottom = new THREE.Color(lightingMode === 'day' ? '#BDD4C0' : '#0B1628');
+    const top = new THREE.Color(lightingMode === 'day' ? '#7E9BB0' : '#0E1914');
+    const horizon = new THREE.Color(lightingMode === 'day' ? '#E7E4D8' : '#1F3128');
+    const bottom = new THREE.Color(lightingMode === 'day' ? '#C7C9B6' : '#14201A');
     const temp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
       const ny = pos.getY(i) / 235;
       if (ny >= 0) {
-        temp.copy(horizon).lerp(top, Math.pow(ny, 0.65));
+        temp.copy(horizon).lerp(top, Math.pow(ny, 0.68));
       } else {
         temp.copy(horizon).lerp(bottom, Math.min(1, -ny * 3));
       }
@@ -142,19 +142,19 @@ function SceneLightingAndEnvironment({
 
   return (
     <>
-      <color attach="background" args={[isDay ? '#D4E4F2' : '#0E1C33']} />
-      <fog attach="fog" args={[isDay ? '#D4E4F2' : '#0E1C33', isDay ? 112 : 95, isDay ? 265 : 235]} />
+      <color attach="background" args={[isDay ? '#E4E1D5' : '#17251E']} />
+      <fog attach="fog" args={[isDay ? '#E4E1D5' : '#17251E', isDay ? 116 : 96, isDay ? 270 : 235]} />
       <ArchitecturalSkyDome lightingMode={lightingMode} />
 
-      {/* Warm/cool balanced outdoor architectural lighting with crisp sunlit-vs-shaded facade contrast */}
+      {/* Natural architectural daylight / forest twilight with clear facade contrast */}
       <hemisphereLight
-        args={[isDay ? '#C9E1F8' : '#64748B', isDay ? '#4E6241' : '#1E293B', isDay ? 0.64 : 0.45]}
+        args={[isDay ? '#DFEAEF' : '#647F91', isDay ? '#5A6748' : '#1A2921', isDay ? 0.66 : 0.48]}
       />
 
       <directionalLight
         position={isDay ? [68, 82, 54] : [-42, 48, 36]}
-        intensity={isDay ? 1.92 : 0.72}
-        color={isDay ? '#FFF1D4' : '#93C5FD'}
+        intensity={isDay ? 1.94 : 0.78}
+        color={isDay ? '#FFF3DA' : '#C9D8E2'}
         castShadow={!isSoftwareGl}
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -168,11 +168,11 @@ function SceneLightingAndEnvironment({
         shadow-normalBias={0.025}
       />
 
-      {/* Cool architectural rim/fill light separating facades cleanly */}
+      {/* Restrained cool blueprint fill separating shaded elevations */}
       <directionalLight
         position={[-58, 36, -48]}
-        intensity={isDay ? 0.42 : 0.4}
-        color={isDay ? '#B5D4F4' : '#38BDF8'}
+        intensity={isDay ? 0.42 : 0.36}
+        color={isDay ? '#AFC4D3' : '#647F91'}
       />
     </>
   );

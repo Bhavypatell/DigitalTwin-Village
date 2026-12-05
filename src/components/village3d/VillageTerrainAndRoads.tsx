@@ -25,6 +25,20 @@ interface VillageTerrainAndRoadsProps {
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 
+function computeTerrainElevation(x: number, z: number): number {
+  const dist = Math.hypot(x, z);
+  if (dist <= 78) return 0;
+  const t = Math.min(1, (dist - 78) / 110);
+  const hill =
+    (Math.sin(x * 0.032) * Math.cos(z * 0.028) * 3.8 +
+      Math.sin((x + z) * 0.02) * 2.2 +
+      3.2) *
+    t *
+    t;
+  const southCorridor = z > 50 && Math.abs(x) < 18 ? 0.15 : 1;
+  return hill * southCorridor;
+}
+
 /** Procedural terrain mesh with flat master-plan plateau and gentle natural rolling hills outside radius 76m */
 function NaturalTerrain({ textures }: { textures: VillageTextureSet }) {
   const geo = useMemo(() => {
@@ -34,21 +48,7 @@ function NaturalTerrain({ textures }: { textures: VillageTextureSet }) {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const dist = Math.hypot(x, z);
-      if (dist > 78) {
-        const t = Math.min(1, (dist - 78) / 110);
-        const hill =
-          (Math.sin(x * 0.032) * Math.cos(z * 0.028) * 3.8 +
-            Math.sin((x + z) * 0.02) * 2.2 +
-            3.2) *
-          t *
-          t;
-        // Keep southern approach corridor gently level
-        const southCorridor = z > 50 && Math.abs(x) < 18 ? 0.15 : 1;
-        pos.setY(i, hill * southCorridor);
-      } else {
-        pos.setY(i, 0);
-      }
+      pos.setY(i, computeTerrainElevation(x, z));
     }
     plane.computeVertexNormals();
     return plane;
@@ -64,6 +64,81 @@ function NaturalTerrain({ textures }: { textures: VillageTextureSet }) {
         metalness={0.0}
       />
     </mesh>
+  );
+}
+
+/** Architectural geospatial topographic contour rings & perimeter survey boundary markers */
+function TopographicSurveyOverlay({ lightingMode }: { lightingMode: 'day' | 'dusk' }) {
+  const { contourGeo, boundaryGeo } = useMemo(() => {
+    // Concentric terrain-hugging topographic survey rings around the village perimeter
+    const contourPts: number[] = [];
+    const radii = [74, 88, 104, 122, 142];
+    const segments = 96;
+    for (const r of radii) {
+      for (let i = 0; i < segments; i++) {
+        const a0 = (i / segments) * Math.PI * 2;
+        const a1 = ((i + 1) / segments) * Math.PI * 2;
+        const x0 = Math.cos(a0) * r;
+        const z0 = Math.sin(a0) * r;
+        const x1 = Math.cos(a1) * r;
+        const z1 = Math.sin(a1) * r;
+        contourPts.push(
+          x0,
+          computeTerrainElevation(x0, z0) + 0.08,
+          z0,
+          x1,
+          computeTerrainElevation(x1, z1) + 0.08,
+          z1,
+        );
+      }
+    }
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute('position', new THREE.Float32BufferAttribute(contourPts, 3));
+
+    // Cadastral master-plan boundary square (-70..70) + 10m survey datum ticks
+    const bPts: number[] = [];
+    const b = 70;
+    const y = 0.09;
+    bPts.push(-b, y, -b, b, y, -b);
+    bPts.push(b, y, -b, b, y, b);
+    bPts.push(b, y, b, -b, y, b);
+    bPts.push(-b, y, b, -b, y, -b);
+
+    for (let t = -60; t <= 60; t += 10) {
+      const tick = t % 20 === 0 ? 2.4 : 1.2;
+      // North & South ticks
+      bPts.push(t, y, -b, t, y, -b - tick);
+      bPts.push(t, y, b, t, y, b + tick);
+      // West & East ticks
+      bPts.push(-b, y, t, -b - tick, y, t);
+      bPts.push(b, y, t, b + tick, y, t);
+    }
+
+    const boundGeo = new THREE.BufferGeometry();
+    boundGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPts, 3));
+
+    return { contourGeo: cGeo, boundaryGeo: boundGeo };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      contourGeo.dispose();
+      boundaryGeo.dispose();
+    };
+  }, [contourGeo, boundaryGeo]);
+
+  const contourColor = lightingMode === 'day' ? '#5A6748' : '#7E8F6B';
+  const boundaryColor = lightingMode === 'day' ? '#D87943' : '#E28852';
+
+  return (
+    <group name="topographic-survey-overlay">
+      <lineSegments geometry={contourGeo}>
+        <lineBasicMaterial color={contourColor} transparent opacity={lightingMode === 'day' ? 0.34 : 0.42} />
+      </lineSegments>
+      <lineSegments geometry={boundaryGeo}>
+        <lineBasicMaterial color={boundaryColor} transparent opacity={0.55} />
+      </lineSegments>
+    </group>
   );
 }
 
@@ -782,6 +857,7 @@ export function VillageTerrainAndRoads({
   return (
     <group name="terrain-and-infrastructure">
       <NaturalTerrain textures={textures} />
+      <TopographicSurveyOverlay lightingMode={lightingMode} />
 
       {/* Connected Road Network */}
       {ROAD_SEGMENTS.map((seg) => (

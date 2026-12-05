@@ -15,6 +15,7 @@ import {
   compareScenarios,
   formatInr,
 } from '../lib/simulation';
+import { useTheme } from '../lib/theme';
 import type { BudgetItem, VillageSnapshot } from '../lib/types';
 
 interface BudgetViewProps {
@@ -36,6 +37,7 @@ export function BudgetView({
   onAddBudgetItem,
   onDeleteBudgetItem,
 }: BudgetViewProps) {
+  const { chartPalette } = useTheme();
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
   const [form, setForm] = useState<BudgetPayload>({
     scenarioName: 'Resilient Smart Village',
@@ -61,10 +63,7 @@ export function BudgetView({
     snapshot.village.totalPopulation,
   );
   const scenarioMatrix = compareScenarios(snapshot.scenarios);
-
-  const uniqueScenarios = Array.from(
-    new Set(snapshot.budgetItems.map((i) => i.scenarioName)),
-  );
+  const uniqueScenarios = Array.from(new Set(snapshot.budgetItems.map((i) => i.scenarioName)));
 
   const chartData = summary.sectorBreakdown.map((s) => ({
     sector: s.sector,
@@ -95,18 +94,18 @@ export function BudgetView({
   };
 
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
+    <div className="space-y-6">
+      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="text-xs font-medium text-amber-300/90">
-            Planning Cost Estimates (INR) · Sample Rates Clearly Marked as Estimates
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
+            CAPITAL WORKS &amp; BOQ ESTIMATES (INR) · SAMPLE PLANNING RATES
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
-            Budget Planning & Cost-Benefit Analysis
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
+            Budget Planning &amp; Cost-Benefit Matrix
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Calculate itemized project budgets (Quantity × Unit Price), evaluate sector allocations,
-            and compare water & infrastructure scenarios by cost-effectiveness.
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+            Compute itemized BOQ budgets (Quantity × Unit Price), evaluate sector allocations, and
+            compare infrastructure scenarios by capital efficiency.
           </p>
         </div>
 
@@ -114,7 +113,7 @@ export function BudgetView({
           aria-label="Filter budget by scenario"
           value={scenarioFilter}
           onChange={(e) => setScenarioFilter(e.target.value)}
-          className="rounded-lg bg-[#0E1A2E] border border-slate-700 px-3.5 py-2 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+          className="rounded-[2px] bg-surface border border-hairline px-3.5 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
         >
           <option value="all">All Budget Scenarios</option>
           {uniqueScenarios.map((sc) => (
@@ -125,73 +124,74 @@ export function BudgetView({
         </select>
       </section>
 
-      {/* Budget KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">Total Estimated Budget</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-cyan-300 tabular-nums">
+      {/* Ruled 4-Cell Fiscal Ledger */}
+      <section className="rounded-[2px] border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Total Estimated CAPEX</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-signal tabular-nums">
             {formatInr(summary.totalBudgetInr)}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">
-            ₹{summary.totalBudgetInr.toLocaleString('en-IN')} across {visibleItems.length} estimates
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            ₹{summary.totalBudgetInr.toLocaleString('en-IN')} · {visibleItems.length} items
           </p>
         </div>
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">Estimated Cost per Resident</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-white tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Cost per Resident</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-ink tabular-nums">
             ₹{summary.costPerBeneficiaryInr.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Based on {snapshot.village.totalPopulation.toLocaleString('en-IN')} residents
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            {snapshot.village.totalPopulation.toLocaleString('en-IN')} residents
           </p>
         </div>
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">Weighted Impact Score</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-teal-300 tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Weighted Impact</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-ok tabular-nums">
             {summary.weightedBenefitScore}/100
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">Budget-weighted expected community benefit</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">Budget-weighted community benefit</p>
         </div>
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">Budget Scenarios Compared</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-white tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Scenarios Tracked</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-blueprint tabular-nums">
             {allSummary.scenarioTotals.length}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Plus {snapshot.scenarios.length} hydrological scenarios
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            + {snapshot.scenarios.length} water scenarios
           </p>
         </div>
       </section>
 
       {/* Allocation Chart + Add Line Item Form */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-7 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6">
-          <h2 className="font-display text-lg font-semibold text-white mb-1">
-            Sector Budget Allocation (₹ Lakhs · Estimates)
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-7 rounded-[2px] bg-surface border border-hairline p-6">
+          <h2 className="font-display text-base font-bold text-ink mb-1">
+            Sector Budget Allocation (₹ Lakhs)
           </h2>
-          <p className="text-xs text-slate-400 mb-5">
+          <p className="text-xs text-ink-muted mb-5">
             Direct sum of itemized quantity × unit price per sector
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 6, right: 16, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="sector" stroke="#94a3b8" fontSize={11} />
-                <YAxis stroke="#94a3b8" fontSize={12} unit=" L" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
+                <XAxis dataKey="sector" stroke={chartPalette.axisText} fontSize={11} />
+                <YAxis stroke={chartPalette.axisText} fontSize={11} unit=" L" />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b1526',
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
+                    backgroundColor: chartPalette.tooltipBg,
+                    border: `1px solid ${chartPalette.tooltipBorder}`,
+                    borderRadius: '2px',
                     fontSize: '12px',
+                    color: chartPalette.tooltipText,
                   }}
                 />
                 <Bar
                   dataKey="lakhs"
                   name="Estimated Cost (₹ Lakhs)"
-                  fill="#06b6d4"
-                  radius={[5, 5, 0, 0]}
-                  barSize={36}
+                  fill={chartPalette.olive}
+                  radius={[2, 2, 0, 0]}
+                  barSize={34}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -200,17 +200,19 @@ export function BudgetView({
 
         <form
           onSubmit={handleSubmit}
-          className="xl:col-span-5 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 space-y-3.5"
+          className="xl:col-span-5 rounded-[2px] bg-surface border border-hairline p-6 space-y-3.5"
         >
-          <h2 className="font-display text-lg font-semibold text-white">Add Estimated Cost Item</h2>
+          <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3">
+            Add Estimated BOQ Item
+          </h2>
           {errorMsg && (
-            <p className="rounded bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200">
+            <p className="rounded-[2px] bg-critical/10 border border-critical px-3 py-2 text-xs font-mono text-critical">
               {errorMsg}
             </p>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="bud-scen" className="block text-xs text-slate-300 mb-1">
+              <label htmlFor="bud-scen" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
                 Scenario Group
               </label>
               <input
@@ -219,11 +221,11 @@ export function BudgetView({
                 required
                 value={form.scenarioName}
                 onChange={(e) => setForm({ ...form, scenarioName: e.target.value })}
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink focus:border-signal-fill focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-sec" className="block text-xs text-slate-300 mb-1">
+              <label htmlFor="bud-sec" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
                 Sector
               </label>
               <select
@@ -232,7 +234,7 @@ export function BudgetView({
                 onChange={(e) =>
                   setForm({ ...form, sector: e.target.value as BudgetItem['sector'] })
                 }
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
               >
                 {SECTORS.map((s) => (
                   <option key={s} value={s}>
@@ -244,7 +246,7 @@ export function BudgetView({
           </div>
 
           <div>
-            <label htmlFor="bud-item" className="block text-xs text-slate-300 mb-1">
+            <label htmlFor="bud-item" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
               Line Item Description
             </label>
             <input
@@ -254,13 +256,13 @@ export function BudgetView({
               placeholder="e.g., Rainwater Recharge Percolation Pit"
               value={form.itemName}
               onChange={(e) => setForm({ ...form, itemName: e.target.value })}
-              className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+              className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label htmlFor="bud-qty" className="block text-xs text-slate-300 mb-1">
+              <label htmlFor="bud-qty" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
                 Quantity
               </label>
               <input
@@ -270,11 +272,11 @@ export function BudgetView({
                 step={0.5}
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-unit" className="block text-xs text-slate-300 mb-1">
+              <label htmlFor="bud-unit" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
                 Unit
               </label>
               <input
@@ -282,11 +284,11 @@ export function BudgetView({
                 type="text"
                 value={form.unit}
                 onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="bud-price" className="block text-xs text-slate-300 mb-1">
+              <label htmlFor="bud-price" className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
                 Unit Price (₹)
               </label>
               <input
@@ -296,14 +298,14 @@ export function BudgetView({
                 step={5000}
                 value={form.unitPriceInr}
                 onChange={(e) => setForm({ ...form, unitPriceInr: Number(e.target.value) })}
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-xs font-mono text-ink focus:border-signal-fill focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1 text-xs text-slate-300">
-            <span>Calculated Line Total (Estimate):</span>
-            <span className="font-mono text-sm font-semibold text-cyan-300 tabular-nums">
+          <div className="flex items-center justify-between pt-1 font-mono text-xs text-ink-muted">
+            <span>Calculated Line Total:</span>
+            <span className="text-sm font-semibold text-signal tabular-nums">
               {formatInr(form.quantity * form.unitPriceInr)}
             </span>
           </div>
@@ -311,53 +313,53 @@ export function BudgetView({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             {submitting ? 'Saving...' : 'Add Budget Estimate'}
           </button>
         </form>
       </section>
 
       {/* Itemized Cost Table */}
-      <section className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 overflow-x-auto">
-        <h2 className="font-display text-lg font-semibold text-white mb-4">
+      <section className="rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
+        <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3 mb-4">
           Itemized Budget Schedule (Planning Estimates)
         </h2>
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-800 text-xs text-slate-400">
+            <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">Item</th>
               <th className="py-2.5 px-3 font-medium">Scenario</th>
               <th className="py-2.5 px-3 font-medium">Sector</th>
               <th className="py-2.5 px-3 font-medium text-right">Qty</th>
-              <th className="py-2.5 px-3 font-medium text-right">Unit Price (Est.)</th>
-              <th className="py-2.5 px-3 font-medium text-right">Line Total (Est.)</th>
+              <th className="py-2.5 px-3 font-medium text-right">Unit Price</th>
+              <th className="py-2.5 px-3 font-medium text-right">Line Total</th>
               <th className="py-2.5 px-3 font-medium text-right">Impact</th>
               <th className="py-2.5 pl-3 font-medium text-right">Remove</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70">
+          <tbody className="divide-y divide-hairline">
             {visibleItems.map((item) => {
               const total = item.quantity * item.unitPriceInr;
               return (
-                <tr key={item.id} className="hover:bg-slate-800/35">
+                <tr key={item.id} className="hover:bg-surface-alt">
                   <td className="py-3 pr-4">
-                    <p className="font-medium text-white">{item.itemName}</p>
-                    <p className="text-xs text-slate-400">{item.notes}</p>
+                    <p className="font-semibold text-ink">{item.itemName}</p>
+                    <p className="text-xs text-ink-muted">{item.notes}</p>
                   </td>
-                  <td className="py-3 px-3 text-xs text-slate-300">{item.scenarioName}</td>
-                  <td className="py-3 px-3 text-xs text-slate-300">{item.sector}</td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-slate-200">
+                  <td className="py-3 px-3 text-xs text-ink-secondary">{item.scenarioName}</td>
+                  <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{item.sector}</td>
+                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink">
                     {item.quantity} {item.unit}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-slate-300">
+                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ink-secondary">
                     ₹{item.unitPriceInr.toLocaleString('en-IN')}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs font-semibold tabular-nums text-cyan-300">
+                  <td className="py-3 px-3 text-right font-mono text-xs font-semibold tabular-nums text-signal">
                     {formatInr(total)}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-teal-300">
+                  <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-ok">
                     {item.expectedBenefitScore}/100
                   </td>
                   <td className="py-3 pl-3 text-right">
@@ -365,9 +367,9 @@ export function BudgetView({
                       type="button"
                       onClick={() => onDeleteBudgetItem(item.id)}
                       aria-label={`Delete budget item ${item.itemName}`}
-                      className="rounded p-1.5 text-slate-500 hover:text-rose-400"
+                      className="rounded-[2px] p-1.5 text-ink-muted hover:text-critical"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -378,38 +380,37 @@ export function BudgetView({
       </section>
 
       {/* Scenario Cost-Benefit Comparison Matrix */}
-      <section className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 overflow-x-auto">
-        <h2 className="font-display text-lg font-semibold text-white mb-1">
-          Scenario Comparison & Cost-Benefit Matrix
+      <section className="rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
+        <h2 className="font-display text-base font-bold text-ink mb-1">
+          Scenario Cost-Benefit Comparison Matrix
         </h2>
-        <p className="text-xs text-slate-400 mb-4">
-          Compares saved hydrological simulation scenarios by water availability gained per ₹ Lakh
-          estimated capital expenditure
+        <p className="text-xs text-ink-muted mb-4">
+          Saved hydrological simulation scenarios ranked by water availability gained per ₹ Lakh
         </p>
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-800 text-xs text-slate-400">
+            <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">Scenario</th>
-              <th className="py-2.5 px-3 font-medium text-right">Water Availability</th>
+              <th className="py-2.5 px-3 font-medium text-right">Water Avail.</th>
               <th className="py-2.5 px-3 font-medium text-right">Daily Shortage</th>
               <th className="py-2.5 px-3 font-medium text-right">Estimated CAPEX</th>
-              <th className="py-2.5 pl-3 font-medium text-right">Availability / ₹L Index</th>
+              <th className="py-2.5 pl-3 font-medium text-right">Avail. / ₹L Index</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70 font-mono text-xs tabular-nums">
+          <tbody className="divide-y divide-hairline font-mono text-xs tabular-nums">
             {scenarioMatrix.map((row) => (
-              <tr key={row.name} className="hover:bg-slate-800/35">
-                <td className="py-3 pr-4 font-sans font-medium text-white">{row.name}</td>
-                <td className="py-3 px-3 text-right text-cyan-300">{row.availabilityPct}%</td>
-                <td className="py-3 px-3 text-right text-rose-300">
+              <tr key={row.name} className="hover:bg-surface-alt">
+                <td className="py-3 pr-4 font-sans font-semibold text-ink">{row.name}</td>
+                <td className="py-3 px-3 text-right text-blueprint font-semibold">{row.availabilityPct}%</td>
+                <td className="py-3 px-3 text-right text-critical">
                   {row.dailyShortageLpd > 0
                     ? `${(row.dailyShortageLpd / 1000).toFixed(1)} kL/d`
                     : '0.0 kL/d (Resolved)'}
                 </td>
-                <td className="py-3 px-3 text-right text-slate-200">
+                <td className="py-3 px-3 text-right text-ink">
                   {formatInr(row.estimatedCapexInr)}
                 </td>
-                <td className="py-3 pl-3 text-right text-teal-300">{row.efficiencyIndex}</td>
+                <td className="py-3 pl-3 text-right text-ok font-semibold">{row.efficiencyIndex}</td>
               </tr>
             ))}
           </tbody>

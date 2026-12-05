@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { AlertTriangle, Box, Plus, Recycle } from 'lucide-react';
 import { runWasteAnalysis } from '../lib/simulation';
+import { useTheme } from '../lib/theme';
 import type { VillageSnapshot, WasteRecord } from '../lib/types';
 
 interface WasteManagementViewProps {
@@ -41,6 +42,7 @@ export function WasteManagementView({
   onUpdateWasteRecord,
   onInspectIn3D,
 }: WasteManagementViewProps) {
+  const { chartPalette } = useTheme();
   const { village, wasteRecords, infrastructure } = snapshot;
   const analysis = useMemo(
     () => runWasteAnalysis(village, wasteRecords),
@@ -95,191 +97,204 @@ export function WasteManagementView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="text-xs font-medium text-teal-300/90">
-            Circular Rural Sanitation · Composting &amp; Material Recovery (SQLite Synced)
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
+            CIRCULAR RESOURCE RECOVERY · COMPOSTING &amp; MRF (SQLITE SYNCED)
           </p>
-          <h1 className="mt-1 font-display text-2xl font-semibold text-white">
-            Waste Management System
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
+            Waste Management Station
           </h1>
         </div>
         {wasteAsset && (
           <button
             type="button"
             onClick={() => onInspectIn3D(wasteAsset.id)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E1A2E] border border-slate-700 hover:border-teal-400/60 px-3 py-2 text-xs font-medium text-slate-200 hover:text-white self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-surface border border-hairline hover:border-hairline-strong px-3 py-2 text-xs font-mono text-ink self-start sm:self-auto"
           >
-            <Box className="h-3.5 w-3.5 text-teal-400" /> Inspect Composting Center in 3D
+            <Box className="h-3.5 w-3.5 text-olive" /> Inspect Composting Center in 3D
           </button>
         )}
       </div>
 
       {analysis.excessiveWasteAlert && (
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/35 px-4 py-3 flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-100">
-            <p className="font-semibold text-amber-200">
-              Unsegregated Waste Overload Flagged ({analysis.overloadedWards.join(', ') || 'Village Average'})
+        <div className="rounded-[2px] bg-signal-fill/10 border border-signal-fill px-4 py-3 flex items-start gap-3">
+          <AlertTriangle className="h-4 w-4 text-signal shrink-0 mt-0.5" />
+          <div className="text-xs text-ink">
+            <p className="font-mono font-semibold text-signal">
+              UNSEGREGATED LOAD FLAGGED ({analysis.overloadedWards.join(', ') || 'Village Average'})
             </p>
-            <p className="text-amber-200/80 mt-0.5">{analysis.recommendations[0]}</p>
+            <p className="text-ink-secondary mt-0.5">{analysis.recommendations[0]}</p>
           </div>
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-4">
-          <p className="text-xs text-slate-400">Daily Waste Generated</p>
-          <p className="mt-1.5 font-display text-2xl font-semibold text-white tabular-nums">
-            {analysis.totalDailyWasteKg.toLocaleString()} <span className="text-sm font-normal text-slate-400">kg/day</span>
+      {/* Ruled 4-Cell Waste Ledger */}
+      <div className="rounded-[2px] border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px">
+        <div className="bg-surface p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Daily Generation</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-ink tabular-nums">
+            {analysis.totalDailyWasteKg.toLocaleString()}{' '}
+            <span className="text-xs font-normal text-ink-muted">kg/d</span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">{analysis.perCapitaWasteKg} kg/person/day</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">{analysis.perCapitaWasteKg} kg/person/d</p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-4">
-          <p className="text-xs text-slate-400">Compost &amp; Recycling Diversion</p>
-          <p className="mt-1.5 font-display text-2xl font-semibold text-emerald-300 tabular-nums">
+        <div className="bg-surface p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Diversion Rate</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-ok tabular-nums">
             {analysis.diversionRatePct}%
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
             {analysis.wetCompostKg} kg compost · {analysis.dryRecycledKg} kg recycled
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-4">
-          <p className="text-xs text-slate-400">Residual Landfill Load</p>
-          <p className="mt-1.5 font-display text-2xl font-semibold text-amber-300 tabular-nums">
-            {analysis.landfillKg.toLocaleString()} <span className="text-sm font-normal text-slate-400">kg/day</span>
+        <div className="bg-surface p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Landfill Residual</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-signal tabular-nums">
+            {analysis.landfillKg.toLocaleString()}{' '}
+            <span className="text-xs font-normal text-ink-muted">kg/d</span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">Collection coverage {analysis.avgCollectionCoveragePct}%</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            Collection coverage {analysis.avgCollectionCoveragePct}%
+          </p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-4">
-          <p className="text-xs text-slate-400">Waste Performance Score</p>
-          <p className="mt-1.5 font-display text-2xl font-semibold text-teal-300 tabular-nums">
+        <div className="bg-surface p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Performance Score</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-blueprint tabular-nums">
             {analysis.performanceScore}/100
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
             {analysis.excessiveWasteAlert ? 'Action Required' : 'On Target'}
           </p>
         </div>
       </div>
 
       {/* Chart + Add Ward Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <h2 className="font-display text-base font-semibold text-white">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section className="lg:col-span-7 rounded-[2px] bg-surface border border-hairline p-5">
+          <h2 className="font-display text-base font-bold text-ink">
             Ward-Wise Waste Streams (kg/day)
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5 mb-4">
+          <p className="text-xs text-ink-muted mt-0.5 mb-4">
             Organic composting, dry material recycling, and residual landfill by village ward.
           </p>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={wasteRecords}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                <XAxis dataKey="wardName" stroke="#94A3B8" fontSize={11} tickFormatter={(v: string) => v.split('—')[0].trim()} />
-                <YAxis stroke="#94A3B8" fontSize={11} unit=" kg" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
+                <XAxis
+                  dataKey="wardName"
+                  stroke={chartPalette.axisText}
+                  fontSize={11}
+                  tickFormatter={(v: string) => v.split('—')[0].trim()}
+                />
+                <YAxis stroke={chartPalette.axisText} fontSize={11} unit=" kg" />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0A1324',
-                    borderColor: '#334155',
-                    borderRadius: '0.5rem',
+                    backgroundColor: chartPalette.tooltipBg,
+                    borderColor: chartPalette.tooltipBorder,
+                    borderRadius: '2px',
                     fontSize: '12px',
+                    color: chartPalette.tooltipText,
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Bar dataKey="wetCompostKg" name="Wet Compost (kg)" stackId="a" fill="#10B981" />
-                <Bar dataKey="dryRecycledKg" name="Dry Recycled (kg)" stackId="a" fill="#14B8A6" />
-                <Bar dataKey="landfillKg" name="Landfill Residual (kg)" stackId="a" fill="#F59E0B" />
+                <Bar dataKey="wetCompostKg" name="Wet Compost (kg)" stackId="a" fill={chartPalette.olive} />
+                <Bar dataKey="dryRecycledKg" name="Dry Recycled (kg)" stackId="a" fill={chartPalette.blueprint} />
+                <Bar dataKey="landfillKg" name="Landfill Residual (kg)" stackId="a" fill={chartPalette.signal} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        <section className="lg:col-span-5 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-            <Plus className="h-4 w-4 text-teal-400" /> Log New Zone / Ward Waste Stream
+        <section className="lg:col-span-5 rounded-[2px] bg-surface border border-hairline p-5">
+          <h2 className="font-display text-base font-bold text-ink flex items-center gap-2 border-b border-hairline pb-3 mb-3">
+            <Plus className="h-4 w-4 text-olive" /> Log Zone / Ward Waste Stream
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5 mb-4">
-            Persists directly to SQLite and recalculates village waste performance &amp; smart alerts.
-          </p>
           <form onSubmit={handleAddRecord} className="space-y-3 text-xs">
             <div>
-              <label className="block text-slate-300 mb-1">Zone / Ward Name</label>
+              <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+                Zone / Ward Name
+              </label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Ward 5 — Market Yard"
                 value={wardName}
                 onChange={(e) => setWardName(e.target.value)}
-                className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-3 py-2 text-slate-100 focus:border-teal-400 focus:outline-none"
+                className="w-full rounded-[2px] bg-surface-alt border border-hairline px-3 py-2 text-ink placeholder-ink-muted focus:border-signal-fill focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-slate-300 mb-1">Total (kg/d)</label>
+                <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">Total kg/d</label>
                 <input
                   type="number"
                   min={20}
                   max={3000}
                   value={dailyWasteKg}
                   onChange={(e) => setDailyWasteKg(Number(e.target.value))}
-                  className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-2.5 py-2 text-slate-100"
+                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-2 font-mono text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">Compost (kg)</label>
+                <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">Compost</label>
                 <input
                   type="number"
                   min={0}
                   max={dailyWasteKg}
                   value={wetCompostKg}
                   onChange={(e) => setWetCompostKg(Number(e.target.value))}
-                  className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-2.5 py-2 text-slate-100"
+                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-2 font-mono text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">Recycled (kg)</label>
+                <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">Recycled</label>
                 <input
                   type="number"
                   min={0}
                   max={dailyWasteKg}
                   value={dryRecycledKg}
                   onChange={(e) => setDryRecycledKg(Number(e.target.value))}
-                  className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-2.5 py-2 text-slate-100"
+                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-2 font-mono text-ink"
                 />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-300 mb-1">Collection Coverage %</label>
+                <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+                  Collection Coverage %
+                </label>
                 <input
                   type="number"
                   min={10}
                   max={100}
                   value={coveragePct}
                   onChange={(e) => setCoveragePct(Number(e.target.value))}
-                  className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-2.5 py-2 text-slate-100"
+                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-2 font-mono text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">Segregation Score</label>
+                <label className="block font-mono text-[10px] uppercase text-ink-muted mb-1">
+                  Segregation Score
+                </label>
                 <input
                   type="number"
                   min={0}
                   max={100}
                   value={segregationScore}
                   onChange={(e) => setSegregationScore(Number(e.target.value))}
-                  className="w-full rounded-lg bg-[#08101E] border border-slate-700 px-2.5 py-2 text-slate-100"
+                  className="w-full rounded-[2px] bg-surface-alt border border-hairline px-2.5 py-2 font-mono text-ink"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-teal-500 hover:bg-teal-400 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
+              className="w-full rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest hover:opacity-90 px-4 py-2 font-mono font-semibold disabled:opacity-50"
             >
               {submitting ? 'Saving...' : 'Add Ward Waste Record'}
             </button>
@@ -287,15 +302,15 @@ export function WasteManagementView({
         </section>
       </div>
 
-      {/* Ward Table with Quick Twin-Bin Upgrade Action */}
-      <section className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-        <h2 className="font-display text-base font-semibold text-white flex items-center gap-2 mb-4">
-          <Recycle className="h-4 w-4 text-emerald-400" /> Ward Collection &amp; Segregation Registry
+      {/* Ward Table */}
+      <section className="rounded-[2px] bg-surface border border-hairline p-5">
+        <h2 className="font-display text-base font-bold text-ink flex items-center gap-2 border-b border-hairline pb-3 mb-4">
+          <Recycle className="h-4 w-4 text-olive" /> Ward Collection &amp; Segregation Registry
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
+              <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
                 <th className="py-2 pr-4 font-medium">Ward</th>
                 <th className="py-2 pr-4 font-medium">Total kg/d</th>
                 <th className="py-2 pr-4 font-medium">Compost</th>
@@ -306,24 +321,24 @@ export function WasteManagementView({
                 <th className="py-2 text-right font-medium">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-hairline">
               {wasteRecords.map((rec) => (
-                <tr key={rec.id} className="hover:bg-slate-800/30">
-                  <td className="py-3 pr-4 font-medium text-white">{rec.wardName}</td>
-                  <td className="py-3 pr-4 font-mono text-slate-200">{rec.dailyWasteKg}</td>
-                  <td className="py-3 pr-4 font-mono text-emerald-300">{rec.wetCompostKg}</td>
-                  <td className="py-3 pr-4 font-mono text-teal-300">{rec.dryRecycledKg}</td>
-                  <td className="py-3 pr-4 font-mono text-amber-300">{rec.landfillKg}</td>
-                  <td className="py-3 pr-4 font-mono text-slate-200">{rec.segregationScore}/100</td>
-                  <td className="py-3 pr-4">
+                <tr key={rec.id} className="hover:bg-surface-alt">
+                  <td className="py-3 pr-4 font-semibold text-ink">{rec.wardName}</td>
+                  <td className="py-3 pr-4 font-mono text-ink">{rec.dailyWasteKg}</td>
+                  <td className="py-3 pr-4 font-mono text-ok">{rec.wetCompostKg}</td>
+                  <td className="py-3 pr-4 font-mono text-blueprint">{rec.dryRecycledKg}</td>
+                  <td className="py-3 pr-4 font-mono text-signal">{rec.landfillKg}</td>
+                  <td className="py-3 pr-4 font-mono text-ink">{rec.segregationScore}/100</td>
+                  <td className="py-3 pr-4 font-mono font-semibold">
                     <span
-                      className={`font-medium ${
+                      className={
                         rec.status === 'Overloaded'
-                          ? 'text-rose-400'
+                          ? 'text-critical'
                           : rec.status === 'Attention Needed'
-                            ? 'text-amber-300'
-                            : 'text-emerald-300'
-                      }`}
+                            ? 'text-signal'
+                            : 'text-ok'
+                      }
                     >
                       {rec.status}
                     </span>
@@ -334,12 +349,12 @@ export function WasteManagementView({
                         type="button"
                         disabled={improvingId === rec.id}
                         onClick={() => handleImproveWard(rec)}
-                        className="rounded-md bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30 px-2.5 py-1 text-xs font-medium text-emerald-200 disabled:opacity-50"
+                        className="rounded-[2px] bg-ok/15 border border-ok/40 hover:bg-ok/25 px-2.5 py-1 text-xs font-mono font-medium text-ok disabled:opacity-50"
                       >
-                        Deploy Twin-Bin Composting
+                        Deploy Twin-Bin
                       </button>
                     ) : (
-                      <span className="text-slate-500">Compliant</span>
+                      <span className="font-mono text-ink-muted">Compliant</span>
                     )}
                   </td>
                 </tr>

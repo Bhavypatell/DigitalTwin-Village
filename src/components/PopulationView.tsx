@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { runPopulationProjection } from '../lib/simulation';
+import { useTheme } from '../lib/theme';
 import type { VillageSnapshot } from '../lib/types';
 
 interface PopulationViewProps {
@@ -18,6 +19,7 @@ interface PopulationViewProps {
 }
 
 export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewProps) {
+  const { chartPalette } = useTheme();
   const { village, populationRecords } = snapshot;
   const [currentPop, setCurrentPop] = useState(village.totalPopulation);
   const [currentHH, setCurrentHH] = useState(village.totalHouseholds);
@@ -33,7 +35,6 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
     2026,
   );
 
-  // Merge historical demonstration records (pre-2026) with live 2026-2046 compound curve
   const combinedChart = [
     ...populationRecords
       .filter((r) => r.year < 2026)
@@ -63,98 +64,97 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
   };
 
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
+    <div className="space-y-6">
+      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="text-xs font-medium text-cyan-300/90">
-            Compound Demographic Growth Model · P(t) = P₀ × (1 + r)ᵗ
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
+            DEMOGRAPHIC COMPOUND MODEL · P(t) = P₀ × (1 + r)ᵗ
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
-            Population Prediction Engine
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
+            Population Projection Engine
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Forecast 5-year, 10-year, and 20-year resident counts, new household formation, and
-            downstream daily water demand for {village.name}.
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+            Forecast 5-year, 10-year, and 20-year resident counts, household expansion, and
+            downstream daily drinking water load for {village.name}.
           </p>
         </div>
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60 transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
         >
-          <CheckCircle2 className="h-4 w-4" />
+          <CheckCircle2 className="h-3.5 w-3.5" />
           {saving ? 'Saving...' : 'Save Growth Parameters'}
         </button>
       </section>
 
       {savedNotice && (
-        <div className="rounded-lg bg-teal-500/10 border border-teal-500/30 px-4 py-3 text-xs text-teal-200">
+        <div className="rounded-[2px] bg-ok/10 border border-ok/40 px-4 py-2.5 text-xs font-mono text-ok">
           {savedNotice}
         </div>
       )}
 
-      {/* Horizon Milestone Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">Current Baseline (2026)</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-white tabular-nums">
+      {/* Ruled 4-Cell Horizon Ledger */}
+      <section className="rounded-[2px] border border-hairline bg-hairline grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">Baseline (2026)</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-ink tabular-nums">
             {projection.currentPopulation.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            {projection.currentHouseholds.toLocaleString('en-IN')} households ·{' '}
-            {projection.avgHouseholdSize} persons/HH
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            {projection.currentHouseholds.toLocaleString('en-IN')} HH · {projection.avgHouseholdSize}/HH
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">5-Year Forecast (2031)</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-cyan-300 tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">5-Year (2031)</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-blueprint tabular-nums">
             {projection.year5Population.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            +{(projection.year5Population - projection.currentPopulation).toLocaleString('en-IN')}{' '}
-            residents · {projection.year5Households.toLocaleString('en-IN')} HH
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            +{(projection.year5Population - projection.currentPopulation).toLocaleString('en-IN')} ·{' '}
+            {projection.year5Households.toLocaleString('en-IN')} HH
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">10-Year Forecast (2036)</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-cyan-300 tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">10-Year (2036)</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-olive tabular-nums">
             {projection.year10Population.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            +{(projection.year10Population - projection.currentPopulation).toLocaleString('en-IN')}{' '}
-            residents · {projection.year10Households.toLocaleString('en-IN')} HH
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            +{(projection.year10Population - projection.currentPopulation).toLocaleString('en-IN')} ·{' '}
+            {projection.year10Households.toLocaleString('en-IN')} HH
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5">
-          <p className="text-xs text-slate-400">20-Year Forecast (2046)</p>
-          <p className="mt-2 font-mono text-2xl font-semibold text-teal-300 tabular-nums">
+        <div className="bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">20-Year (2046)</p>
+          <p className="mt-2 font-mono text-2xl font-semibold text-signal tabular-nums">
             {projection.year20Population.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            +{(projection.year20Population - projection.currentPopulation).toLocaleString('en-IN')}{' '}
-            residents · {projection.year20Households.toLocaleString('en-IN')} HH
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            +{(projection.year20Population - projection.currentPopulation).toLocaleString('en-IN')} ·{' '}
+            {projection.year20Households.toLocaleString('en-IN')} HH
           </p>
         </div>
       </section>
 
       {/* Parameter Sliders + Growth Curve */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-4 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-white">Growth Assumptions</h2>
-            <TrendingUp className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-4 rounded-[2px] bg-surface border border-hairline p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-hairline pb-3">
+            <h2 className="font-display text-base font-bold text-ink">Growth Assumptions</h2>
+            <TrendingUp className="h-4 w-4 text-olive" aria-hidden="true" />
           </div>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <label htmlFor="pop-current" className="text-slate-300 font-medium">
+              <label htmlFor="pop-current" className="text-ink-secondary font-medium">
                 Current Population
               </label>
-              <span className="font-mono text-cyan-300 tabular-nums">
+              <span className="font-mono font-semibold text-ink tabular-nums">
                 {currentPop.toLocaleString('en-IN')}
               </span>
             </div>
@@ -166,16 +166,16 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
               step={50}
               value={currentPop}
               onChange={(e) => setCurrentPop(Number(e.target.value))}
-              className="w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <label htmlFor="pop-hh" className="text-slate-300 font-medium">
+              <label htmlFor="pop-hh" className="text-ink-secondary font-medium">
                 Current Households
               </label>
-              <span className="font-mono text-cyan-300 tabular-nums">
+              <span className="font-mono font-semibold text-ink tabular-nums">
                 {currentHH.toLocaleString('en-IN')}
               </span>
             </div>
@@ -187,16 +187,16 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
               step={10}
               value={currentHH}
               onChange={(e) => setCurrentHH(Number(e.target.value))}
-              className="w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <label htmlFor="pop-rate" className="text-slate-300 font-medium">
+              <label htmlFor="pop-rate" className="text-ink-secondary font-medium">
                 Annual Growth Rate (%)
               </label>
-              <span className="font-mono text-teal-300 tabular-nums">
+              <span className="font-mono font-semibold text-signal tabular-nums">
                 {growthRate.toFixed(2)}% / yr
               </span>
             </div>
@@ -208,40 +208,38 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
               step={0.05}
               value={growthRate}
               onChange={(e) => setGrowthRate(Number(e.target.value))}
-              className="w-full accent-cyan-400"
+              className="w-full"
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-800/80 text-xs text-slate-400 space-y-2">
-            <p className="font-medium text-slate-200">Infrastructure Scaling Impact</p>
+          <div className="pt-4 border-t border-hairline text-xs text-ink-muted space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-olive">
+              Infrastructure Scaling Impact
+            </p>
             <p className="leading-relaxed">
               Over 20 years, {village.name} will add approximately{' '}
-              <span className="font-mono text-white tabular-nums">
-                {(projection.year20Households - projection.currentHouseholds).toLocaleString(
-                  'en-IN',
-                )}
+              <span className="font-mono font-semibold text-ink tabular-nums">
+                {(projection.year20Households - projection.currentHouseholds).toLocaleString('en-IN')}
               </span>{' '}
-              new households, increasing net daily drinking water demand from{' '}
-              <span className="font-mono text-cyan-300 tabular-nums">
-                {((projection.currentPopulation * village.perCapitaWaterLiters) / 1000).toFixed(1)}{' '}
-                kL/d
+              new households, raising net daily drinking water demand from{' '}
+              <span className="font-mono font-semibold text-blueprint tabular-nums">
+                {((projection.currentPopulation * village.perCapitaWaterLiters) / 1000).toFixed(1)} kL/d
               </span>{' '}
               to{' '}
-              <span className="font-mono text-teal-300 tabular-nums">
-                {((projection.year20Population * village.perCapitaWaterLiters) / 1000).toFixed(1)}{' '}
-                kL/d
+              <span className="font-mono font-semibold text-signal tabular-nums">
+                {((projection.year20Population * village.perCapitaWaterLiters) / 1000).toFixed(1)} kL/d
               </span>
               .
             </p>
           </div>
         </div>
 
-        <div className="xl:col-span-8 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6">
-          <h2 className="font-display text-lg font-semibold text-white mb-1">
-            Historical & 20-Year Projected Population Curve
+        <div className="xl:col-span-8 rounded-[2px] bg-surface border border-hairline p-6">
+          <h2 className="font-display text-base font-bold text-ink mb-1">
+            Historical &amp; 20-Year Projected Population Curve
           </h2>
-          <p className="text-xs text-slate-400 mb-5">
-            Demonstration census series (2016–2026) joined with exponential projection (2026–2046)
+          <p className="text-xs text-ink-muted mb-5">
+            Census demonstration series (2016–2026) joined with compound forecast (2026–2046)
           </p>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -250,42 +248,43 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
                 margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
               >
                 <defs>
-                  <linearGradient id="projPopGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.02} />
+                  <linearGradient id="tfProjPopGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={chartPalette.signal} stopOpacity={0.32} />
+                    <stop offset="95%" stopColor={chartPalette.signal} stopOpacity={0.02} />
                   </linearGradient>
-                  <linearGradient id="histPopGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#64748b" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#64748b" stopOpacity={0.02} />
+                  <linearGradient id="tfHistPopGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={chartPalette.olive} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={chartPalette.olive} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="year" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartPalette.grid} />
+                <XAxis dataKey="year" stroke={chartPalette.axisText} fontSize={11} />
+                <YAxis stroke={chartPalette.axisText} fontSize={11} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b1526',
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
+                    backgroundColor: chartPalette.tooltipBg,
+                    border: `1px solid ${chartPalette.tooltipBorder}`,
+                    borderRadius: '2px',
                     fontSize: '12px',
+                    color: chartPalette.tooltipText,
                   }}
                 />
                 <Area
                   type="monotone"
                   dataKey="historical"
                   name="Historical (Demo)"
-                  stroke="#94a3b8"
+                  stroke={chartPalette.olive}
                   strokeWidth={2}
-                  fill="url(#histPopGrad)"
+                  fill="url(#tfHistPopGrad)"
                   connectNulls={false}
                 />
                 <Area
                   type="monotone"
                   dataKey="projected"
                   name="Projected Population"
-                  stroke="#22d3ee"
+                  stroke={chartPalette.signal}
                   strokeWidth={2.5}
-                  fill="url(#projPopGrad)"
+                  fill="url(#tfProjPopGrad)"
                   connectNulls={false}
                 />
               </AreaChart>
@@ -295,34 +294,34 @@ export function PopulationView({ snapshot, onUpdateGrowthRate }: PopulationViewP
       </section>
 
       {/* Projection Schedule Table */}
-      <section className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 overflow-x-auto">
-        <h2 className="font-display text-lg font-semibold text-white mb-4">
+      <section className="rounded-[2px] bg-surface border border-hairline p-6 overflow-x-auto">
+        <h2 className="font-display text-base font-bold text-ink border-b border-hairline pb-3 mb-4">
           Biennial Projection Schedule
         </h2>
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-800 text-xs text-slate-400">
+            <tr className="border-b border-hairline font-mono text-[11px] uppercase text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">Year</th>
               <th className="py-2.5 px-3 font-medium">Horizon</th>
               <th className="py-2.5 px-3 font-medium text-right">Projected Population</th>
               <th className="py-2.5 px-3 font-medium text-right">Estimated Households</th>
-              <th className="py-2.5 pl-3 font-medium text-right">Net Water Demand (L/day)</th>
+              <th className="py-2.5 pl-3 font-medium text-right">Net Water Demand (L/d)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70 font-mono text-xs tabular-nums">
+          <tbody className="divide-y divide-hairline font-mono text-xs tabular-nums">
             {projection.series.map((row) => (
-              <tr key={row.year} className="hover:bg-slate-800/35">
-                <td className="py-2.5 pr-4 text-white font-semibold">{row.year}</td>
-                <td className="py-2.5 px-3 font-sans text-slate-400">
+              <tr key={row.year} className="hover:bg-surface-alt">
+                <td className="py-2.5 pr-4 text-ink font-semibold">{row.year}</td>
+                <td className="py-2.5 px-3 font-sans text-ink-muted">
                   {row.yearsAhead === 0 ? 'Current Baseline' : `+${row.yearsAhead} years`}
                 </td>
-                <td className="py-2.5 px-3 text-right text-cyan-300">
+                <td className="py-2.5 px-3 text-right text-blueprint font-semibold">
                   {row.population.toLocaleString('en-IN')}
                 </td>
-                <td className="py-2.5 px-3 text-right text-slate-200">
+                <td className="py-2.5 px-3 text-right text-ink-secondary">
                   {row.households.toLocaleString('en-IN')}
                 </td>
-                <td className="py-2.5 pl-3 text-right text-teal-300">
+                <td className="py-2.5 pl-3 text-right text-signal font-semibold">
                   {row.projectedWaterDemandLpd.toLocaleString('en-IN')} L
                 </td>
               </tr>

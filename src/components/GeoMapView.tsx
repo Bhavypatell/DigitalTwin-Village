@@ -9,22 +9,22 @@ interface GeoMapViewProps {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  water: '#38bdf8',
-  education: '#a78bfa',
-  healthcare: '#f43f5e',
-  energy: '#14b8a6',
-  roads: '#f59e0b',
-  housing: '#94a3b8',
-  agriculture: '#4ade80',
-  civic: '#22d3ee',
-  waste: '#10b981',
+  water: '#647F91',
+  education: '#5E6B7B',
+  healthcare: '#A63A2B',
+  energy: '#D87943',
+  roads: '#687354',
+  housing: '#827E72',
+  agriculture: '#4D724B',
+  civic: '#292E29',
+  waste: '#687354',
 };
 
 const CONDITION_HEX: Record<string, string> = {
-  Optimal: '#10b981',
-  Good: '#14b8a6',
-  Moderate: '#f59e0b',
-  Critical: '#f43f5e',
+  Optimal: '#3B6247',
+  Good: '#647F91',
+  Moderate: '#D87943',
+  Critical: '#A63A2B',
 };
 
 function buildSafePopupElement(
@@ -32,64 +32,68 @@ function buildSafePopupElement(
   onInspect: (id: number) => void,
 ): HTMLDivElement {
   const wrapper = document.createElement('div');
-  wrapper.style.minWidth = '210px';
+  wrapper.style.minWidth = '220px';
   wrapper.style.fontFamily = 'DM Sans, sans-serif';
 
   const kicker = document.createElement('div');
   kicker.textContent = `DB #${asset.id} · ${asset.code} · ${asset.category.toUpperCase()}`;
-  kicker.style.fontSize = '11px';
-  kicker.style.color = '#2dd4bf';
+  kicker.style.fontSize = '10px';
+  kicker.style.color = '#D87943';
   kicker.style.fontFamily = 'IBM Plex Mono, monospace';
+  kicker.style.letterSpacing = '0.06em';
 
   const title = document.createElement('div');
   title.textContent = asset.name;
   title.style.fontSize = '14px';
-  title.style.fontWeight = '600';
-  title.style.color = '#ffffff';
-  title.style.marginTop = '2px';
+  title.style.fontWeight = '700';
+  title.style.marginTop = '3px';
 
   const meta = document.createElement('div');
-  meta.textContent = `Condition: ${asset.condition} (${asset.conditionScore}/100) · Priority: ${asset.priority}`;
-  meta.style.fontSize = '12px';
-  meta.style.color = CONDITION_HEX[asset.condition] ?? '#cbd5e1';
+  meta.textContent = `Condition: ${asset.condition} (${asset.conditionScore}/100) · ${asset.priority}`;
+  meta.style.fontSize = '11px';
+  meta.style.color = CONDITION_HEX[asset.condition] ?? '#647F91';
+  meta.style.fontFamily = 'IBM Plex Mono, monospace';
   meta.style.marginTop = '6px';
 
   const cap = document.createElement('div');
-  cap.textContent = `${asset.capacityLabel} · Status: ${asset.status}`;
+  cap.textContent = `${asset.capacityLabel} · ${asset.status}`;
   cap.style.fontSize = '12px';
-  cap.style.color = '#cbd5e1';
+  cap.style.opacity = '0.85';
   cap.style.marginTop = '4px';
 
   const util = document.createElement('div');
   util.textContent = `Water: ${asset.waterStatus} · Power: ${asset.electricityStatus}`;
-  util.style.fontSize = '12px';
+  util.style.fontSize = '11px';
+  util.style.fontFamily = 'IBM Plex Mono, monospace';
   util.style.color =
     asset.waterStatus === 'Shortage' ||
     asset.waterStatus === 'Disconnected' ||
     asset.electricityStatus === 'Outage'
-      ? '#fb7185'
+      ? '#A63A2B'
       : asset.waterStatus === 'Low Pressure' || asset.electricityStatus === 'Voltage Drop'
-        ? '#fcd34d'
-        : '#34d399';
+        ? '#D87943'
+        : '#3B6247';
   util.style.marginTop = '4px';
 
   const coords = document.createElement('div');
-  coords.textContent = `Simulated GPS: ${asset.latitude.toFixed(4)}°N, ${asset.longitude.toFixed(4)}°E`;
-  coords.style.fontSize = '11px';
-  coords.style.color = '#94a3b8';
+  coords.textContent = `WGS84 ${asset.latitude.toFixed(4)}°N, ${asset.longitude.toFixed(4)}°E`;
+  coords.style.fontSize = '10px';
+  coords.style.opacity = '0.7';
   coords.style.fontFamily = 'IBM Plex Mono, monospace';
   coords.style.marginTop = '6px';
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.textContent = 'Inspect in 3D Village';
+  btn.textContent = 'Inspect in 3D Digital Twin →';
   btn.style.marginTop = '8px';
   btn.style.padding = '5px 10px';
-  btn.style.borderRadius = '6px';
-  btn.style.border = '1px solid rgba(45,212,191,0.5)';
-  btn.style.background = 'rgba(20,184,166,0.18)';
-  btn.style.color = '#5eead4';
-  btn.style.fontSize = '12px';
+  btn.style.borderRadius = '2px';
+  btn.style.border = '1px solid #D87943';
+  btn.style.background = '#D87943';
+  btn.style.color = '#17251E';
+  btn.style.fontFamily = 'IBM Plex Mono, monospace';
+  btn.style.fontWeight = '600';
+  btn.style.fontSize = '11px';
   btn.style.cursor = 'pointer';
   btn.addEventListener('click', () => onInspect(asset.id));
 
@@ -127,27 +131,27 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors · Simulated Village Overlay',
+      attribution: '&copy; OpenStreetMap · TERRAFORM 2070 Survey Layer',
     }).addTo(map);
 
-    // Simulated village boundary polygon
+    // Cadastral village boundary polygon (Signal Orange engineering survey dash)
     L.polygon(
       [
         [village.latitude + 0.0033, village.longitude - 0.0039],
         [village.latitude + 0.0035, village.longitude + 0.0043],
         [village.latitude - 0.0032, village.longitude + 0.0042],
-        [village.latitude - 0.0031, village.longitude - 0.0040],
+        [village.latitude - 0.0031, village.longitude - 0.004],
       ],
       {
-        color: '#14b8a6',
+        color: '#D87943',
         weight: 2,
-        dashArray: '6 6',
-        fillColor: '#0d9488',
-        fillOpacity: 0.07,
+        dashArray: '8 6',
+        fillColor: '#687354',
+        fillOpacity: 0.08,
       },
     ).addTo(map);
 
-    // Main village road corridor polylines
+    // Primary village road axes
     L.polyline(
       [
         [village.latitude - 0.0029, village.longitude - 0.0002],
@@ -155,9 +159,9 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         [village.latitude + 0.0029, village.longitude + 0.0002],
       ],
       {
-        color: '#f59e0b',
-        weight: 4,
-        opacity: 0.78,
+        color: '#292E29',
+        weight: 3.5,
+        opacity: 0.72,
       },
     ).addTo(map);
 
@@ -168,8 +172,8 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         [village.latitude + 0.0004, village.longitude + 0.0038],
       ],
       {
-        color: '#f59e0b',
-        weight: 3.5,
+        color: '#687354',
+        weight: 3,
         opacity: 0.72,
       },
     ).addTo(map);
@@ -185,7 +189,6 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     };
   }, [village.latitude, village.longitude]);
 
-  // Populate / filter markers safely
   useEffect(() => {
     const group = layerGroupRef.current;
     if (!group) return;
@@ -204,16 +207,16 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
           asset.waterStatus === 'Low Pressure' ||
           asset.electricityStatus === 'Voltage Drop');
       const ringColor = isUtilityCritical
-        ? '#f43f5e'
+        ? '#A63A2B'
         : isUtilityWarning
-          ? '#f59e0b'
-          : CONDITION_HEX[asset.condition] ?? '#14b8a6';
+          ? '#D87943'
+          : '#17251E';
       const marker = L.circleMarker([asset.latitude, asset.longitude], {
-        radius: isUtilityCritical ? 10 : 8,
+        radius: isUtilityCritical ? 9.5 : 7.5,
         color: ringColor,
-        weight: 2.5,
-        fillColor: CATEGORY_COLORS[asset.category] ?? '#14b8a6',
-        fillOpacity: 0.9,
+        weight: isUtilityCritical ? 3 : 2,
+        fillColor: CATEGORY_COLORS[asset.category] ?? '#687354',
+        fillOpacity: 0.92,
       });
 
       marker.bindPopup(() => buildSafePopupElement(asset, onInspectIn3D));
@@ -222,32 +225,30 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       markerMapRef.current.set(asset.id, marker);
     }
 
-    // Water source markers
     if (categoryFilter === 'all' || categoryFilter === 'water') {
       for (const wr of waterResources) {
         const wMarker = L.circleMarker([wr.latitude + 0.00025, wr.longitude - 0.00025], {
           radius: 6,
-          color: '#7dd3fc',
-          weight: 2,
-          fillColor: '#0284c7',
-          fillOpacity: 0.85,
+          color: '#17251E',
+          weight: 1.5,
+          fillColor: '#647F91',
+          fillOpacity: 0.88,
         });
         const div = document.createElement('div');
         const h = document.createElement('div');
         h.textContent = wr.name;
-        h.style.fontWeight = '600';
-        h.style.color = '#ffffff';
+        h.style.fontWeight = '700';
         const p = document.createElement('div');
         p.textContent = `${wr.sourceType} · Daily Yield: ${wr.dailyYieldLiters.toLocaleString('en-IN')} L · ${wr.qualityStatus}`;
-        p.style.fontSize = '12px';
-        p.style.color = '#bae6fd';
+        p.style.fontSize = '11px';
+        p.style.fontFamily = 'IBM Plex Mono, monospace';
+        p.style.marginTop = '4px';
         div.append(h, p);
         wMarker.bindPopup(div);
         wMarker.addTo(group);
       }
     }
 
-    // Ward household cluster markers
     if (categoryFilter === 'all' || categoryFilter === 'housing') {
       households.forEach((ward, idx) => {
         const offsets: Array<[number, number]> = [
@@ -259,23 +260,23 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         const [dLat, dLng] = offsets[idx % offsets.length];
         const hMarker = L.circleMarker([village.latitude + dLat, village.longitude + dLng], {
           radius: 7,
-          color: '#cbd5e1',
-          weight: 1.8,
-          fillColor: '#64748b',
-          fillOpacity: 0.72,
+          color: '#292E29',
+          weight: 1.5,
+          fillColor: '#E9E5D8',
+          fillOpacity: 0.85,
         });
         const div = document.createElement('div');
         const h = document.createElement('div');
         h.textContent = `${ward.wardName} (Residential Cluster)`;
-        h.style.fontWeight = '600';
-        h.style.color = '#ffffff';
+        h.style.fontWeight = '700';
         const estPop = Math.round(ward.householdCount * ward.avgMembers);
         const pipedPct = Math.round((ward.pipedWaterConnected / Math.max(1, ward.householdCount)) * 100);
         const solarPct = Math.round((ward.solarRooftopCount / Math.max(1, ward.householdCount)) * 100);
         const p = document.createElement('div');
-        p.textContent = `${ward.householdCount} households · ~${estPop} residents · ${pipedPct}% piped water · ${solarPct}% solar roofs`;
-        p.style.fontSize = '12px';
-        p.style.color = '#cbd5e1';
+        p.textContent = `${ward.householdCount} households · ~${estPop} residents · ${pipedPct}% piped · ${solarPct}% solar`;
+        p.style.fontSize = '11px';
+        p.style.fontFamily = 'IBM Plex Mono, monospace';
+        p.style.marginTop = '4px';
         div.append(h, p);
         hMarker.bindPopup(div);
         hMarker.addTo(group);
@@ -297,7 +298,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
 
   const filterButtons: Array<{ id: 'all' | AssetCategory; label: string }> = [
     { id: 'all', label: 'All Layers' },
-    { id: 'water', label: 'Water & Drainage' },
+    { id: 'water', label: 'Water & Drains' },
     { id: 'energy', label: 'Electricity' },
     { id: 'education', label: 'Schools' },
     { id: 'healthcare', label: 'Hospital' },
@@ -308,33 +309,32 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 border-b border-slate-800/80 pb-5">
+    <div className="space-y-5">
+      <section className="flex flex-col gap-4 border-b border-hairline pb-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p className="text-xs font-medium text-teal-300/90">
-              OpenStreetMap GIS Layer · Simulated Village Coordinates ({village.latitude.toFixed(4)}°N,{' '}
-              {village.longitude.toFixed(4)}°E)
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-olive">
+              TOPOGRAPHIC GIS SURVEY · WGS84 {village.latitude.toFixed(4)}°N, {village.longitude.toFixed(4)}°E
             </p>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
-              GIS Infrastructure & Ward Map
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-ink">
+              GIS Infrastructure &amp; Cadastral Map
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Explore village boundary, residential ward clusters, water tanks, transformers,
-              drainage, composting center, and civic buildings synced to SQLite IDs.
+            <p className="mt-1 text-sm text-ink-muted">
+              Cadastral village boundary, residential ward clusters, hydraulic nodes, substations,
+              and civic infrastructure synchronized with SQLite IDs.
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0E1A2E] border border-slate-800 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-1 p-1 rounded-[2px] bg-surface border border-hairline shrink-0 overflow-x-auto">
             {filterButtons.map((btn) => (
               <button
                 key={btn.id}
                 type="button"
                 onClick={() => setCategoryFilter(btn.id)}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`rounded-[2px] px-2.5 py-1 text-xs font-mono transition-colors whitespace-nowrap shrink-0 ${
                   categoryFilter === btn.id
-                    ? 'bg-teal-500 text-slate-950 font-semibold'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest font-semibold'
+                    : 'text-ink-secondary hover:bg-surface-alt hover:text-ink'
                 }`}
               >
                 {btn.label}
@@ -344,65 +344,86 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div className="xl:col-span-8 space-y-4">
-          <div className="rounded-xl overflow-hidden border border-slate-800 bg-[#0B1526]">
+          <div className="relative rounded-[2px] overflow-hidden border border-hairline-strong/50 bg-surface-alt">
             <div
               ref={mapContainerRef}
               data-testid="leaflet-map-container"
               className="h-[520px] w-full"
             />
+            {/* Top-Right Cartographic Coordinate Reference Plate */}
+            <div className="pointer-events-none absolute top-3 right-3 z-[400] rounded-[2px] bg-surface/95 border border-hairline-strong/40 px-2.5 py-1.5 font-mono text-[10px] text-ink">
+              <p className="text-olive uppercase tracking-wider">DATUM WGS84 · ZONE 43Q</p>
+              <p className="tabular-nums">
+                CTR {village.latitude.toFixed(4)}°N / {village.longitude.toFixed(4)}°E
+              </p>
+            </div>
           </div>
 
           {selectedAsset && (
             <div
               data-testid="gis-selected-card"
-              className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+              className="rounded-[2px] bg-surface border border-hairline-strong/40 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
             >
               <div className="space-y-1 min-w-0">
-                <p className="font-mono text-xs text-teal-300">
-                  DB #{selectedAsset.id} · {selectedAsset.code} · {selectedAsset.category.toUpperCase()}
+                <p className="font-mono text-[11px] uppercase tracking-wider text-signal">
+                  DB #{selectedAsset.id} · {selectedAsset.code} · {selectedAsset.category}
                 </p>
-                <h2 className="font-display text-base font-semibold text-white truncate">
+                <h2 className="font-display text-base font-bold text-ink truncate">
                   {selectedAsset.name}
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="font-mono text-xs text-ink-muted">
                   Condition:{' '}
-                  <span style={{ color: CONDITION_HEX[selectedAsset.condition] ?? '#cbd5e1' }}>
+                  <span
+                    className={
+                      selectedAsset.condition === 'Critical'
+                        ? 'text-critical font-semibold'
+                        : selectedAsset.condition === 'Moderate'
+                          ? 'text-signal font-semibold'
+                          : 'text-ok font-semibold'
+                    }
+                  >
                     {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
                   </span>{' '}
-                  · Status: {selectedAsset.status} · Water:{' '}
-                  <span className="font-mono text-slate-200">{selectedAsset.waterStatus}</span> ·
+                  · {selectedAsset.status} · Water:{' '}
+                  <span className="text-ink font-medium">{selectedAsset.waterStatus}</span> ·
                   Power:{' '}
-                  <span className="font-mono text-slate-200">{selectedAsset.electricityStatus}</span>
+                  <span className="text-ink font-medium">{selectedAsset.electricityStatus}</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onInspectIn3D(selectedAsset.id)}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-400 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-mono font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
               >
-                <Box className="h-4 w-4" />
-                Inspect in 3D Digital Twin
+                <Box className="h-3.5 w-3.5" />
+                Inspect in 3D Twin
               </button>
             </div>
           )}
         </div>
 
-        <div className="xl:col-span-4 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col h-[628px]">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-              <Layers className="h-4 w-4 text-teal-400" />
-              Mapped Assets ({visibleAssets.length})
+        <div className="xl:col-span-4 rounded-[2px] bg-surface border border-hairline p-5 flex flex-col h-[628px]">
+          <div className="flex items-center justify-between pb-3 border-b border-hairline">
+            <h2 className="font-display text-base font-bold text-ink flex items-center gap-2">
+              <Layers className="h-4 w-4 text-olive" />
+              Cadastral Index ({visibleAssets.length})
             </h2>
-            <span className="text-[11px] text-slate-400">Click to locate</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+              Select node
+            </span>
           </div>
 
-          <ul className="flex-1 overflow-y-auto divide-y divide-slate-800/70 mt-2 pr-1">
+          <ul className="flex-1 overflow-y-auto divide-y divide-hairline mt-1 pr-1">
             {visibleAssets.map((asset) => {
               const active = asset.id === selectedId;
               return (
-                <li key={asset.id} data-testid={`gis-asset-${asset.code}`} className="py-3">
+                <li
+                  key={asset.id}
+                  data-testid={`gis-asset-${asset.code}`}
+                  className={`py-3 px-2 -mx-2 transition-colors ${active ? 'bg-surface-alt' : ''}`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
@@ -410,31 +431,37 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                       className="text-left min-w-0 flex-1 group"
                     >
                       <p
-                        className={`text-sm font-medium truncate ${
-                          active ? 'text-teal-300' : 'text-white group-hover:text-teal-200'
+                        className={`text-sm font-semibold truncate ${
+                          active ? 'text-signal' : 'text-ink group-hover:text-signal'
                         }`}
                       >
                         {asset.name}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        <span className="font-mono">#{asset.id} · {asset.code}</span> ·{' '}
+                      <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                        <span>#{asset.id} · {asset.code}</span> ·{' '}
                         <span
-                          style={{ color: CONDITION_HEX[asset.condition] ?? '#94a3b8' }}
+                          className={
+                            asset.condition === 'Critical'
+                              ? 'text-critical'
+                              : asset.condition === 'Moderate'
+                                ? 'text-signal'
+                                : 'text-ok'
+                          }
                         >
                           {asset.condition}
                         </span>{' '}
                         · {asset.status}
                       </p>
-                      <p className="mt-0.5 text-[11px] font-mono text-slate-400">
+                      <p className="mt-0.5 text-[11px] font-mono text-ink-muted">
                         Water:{' '}
                         <span
                           className={
                             asset.waterStatus === 'Shortage' ||
                             asset.waterStatus === 'Disconnected'
-                              ? 'text-rose-400'
+                              ? 'text-critical font-semibold'
                               : asset.waterStatus === 'Low Pressure'
-                                ? 'text-amber-300'
-                                : 'text-emerald-300'
+                                ? 'text-signal'
+                                : 'text-ok'
                           }
                         >
                           {asset.waterStatus}
@@ -443,17 +470,17 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                         <span
                           className={
                             asset.electricityStatus === 'Outage'
-                              ? 'text-rose-400'
+                              ? 'text-critical font-semibold'
                               : asset.electricityStatus === 'Voltage Drop'
-                                ? 'text-amber-300'
-                                : 'text-emerald-300'
+                                ? 'text-signal'
+                                : 'text-ok'
                           }
                         >
                           {asset.electricityStatus}
                         </span>
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                        <MapPin className="inline h-3 w-3 mr-1" />
+                      <p className="mt-0.5 font-mono text-[10px] text-ink-muted">
+                        <MapPin className="inline h-3 w-3 mr-1 text-olive" />
                         {asset.latitude.toFixed(4)}°N, {asset.longitude.toFixed(4)}°E
                       </p>
                     </button>
@@ -461,10 +488,10 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                       type="button"
                       onClick={() => onInspectIn3D(asset.id)}
                       aria-label={`Inspect ${asset.name} in 3D`}
-                      className="shrink-0 rounded p-1.5 text-teal-300 hover:bg-slate-800"
+                      className="shrink-0 rounded-[2px] border border-hairline p-1.5 text-olive hover:border-signal-fill hover:text-signal"
                       title="Open in 3D Village"
                     >
-                      <Box className="h-4 w-4" />
+                      <Box className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </li>

@@ -89,18 +89,18 @@ export function AIAssistantView({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-slate-800/80 pb-6">
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-hairline pb-5">
         <div>
-          <p className="text-xs font-medium text-teal-300/90">
-            Data-Grounded Village Analyst ·{' '}
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-olive">
+            MODULE 11 // DATA-GROUNDED VILLAGE ANALYST ·{' '}
             {snapshot.runtime.geminiConfigured
-              ? 'Server Gemini AI Enabled + Deterministic Fallback'
-              : 'Deterministic Rule Engine Active (Zero Paid API Required)'}
+              ? 'SERVER GEMINI AI + DETERMINISTIC FALLBACK'
+              : 'DETERMINISTIC RULE ENGINE ACTIVE'}
           </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
             AI Smart Village Assistant
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
+          <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
             Strictly grounded in live SQLite telemetry — water tank reserves, electricity grid load,
             waste diversion, smart alerts, asset conditions, and capital budgets.
           </p>
@@ -111,20 +111,20 @@ export function AIAssistantView({
             type="button"
             disabled={loading}
             onClick={handleGenerateExecutiveReport}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap"
           >
             <FileSpreadsheet className="h-4 w-4" />
             Generate AI Village Report
           </button>
 
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0E1A2E] border border-slate-800">
+          <div className="flex items-center p-0.5 rounded-[2px] bg-surface border border-hairline">
             <button
               type="button"
               onClick={() => setMode('auto')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'auto'
-                  ? 'bg-teal-500 text-slate-950 font-semibold'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-signal-fill text-warmwhite font-semibold'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" /> Auto (Gemini / Rules)
@@ -132,10 +132,10 @@ export function AIAssistantView({
             <button
               type="button"
               onClick={() => setMode('rule-based')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'rule-based'
-                  ? 'bg-teal-500 text-slate-950 font-semibold'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-signal-fill text-warmwhite font-semibold'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <Cpu className="h-3.5 w-3.5" /> Rule Engine
@@ -145,12 +145,12 @@ export function AIAssistantView({
       </section>
 
       {notice && (
-        <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200">
+        <div className="rounded-[2px] bg-surface-alt border border-signal px-4 py-3 text-xs text-signal">
           {notice}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs text-rose-200">
+        <div className="rounded-[2px] bg-surface-alt border border-critical px-4 py-3 text-xs text-critical">
           {errorMsg}
         </div>
       )}
@@ -158,82 +158,97 @@ export function AIAssistantView({
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Grounded Data Context Sidebar */}
         <div className="xl:col-span-4 space-y-5">
-          <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 space-y-3">
-            <h2 className="font-display text-base font-semibold text-white">
-              Live Grounding Telemetry
-            </h2>
-            <p className="text-xs text-slate-400">
-              Verified SQLite metrics passed into every analysis:
+          <div className="rounded-[2px] bg-surface border border-hairline p-5 space-y-3">
+            <div className="flex items-baseline justify-between border-b border-hairline pb-2.5">
+              <h2 className="font-display text-base font-semibold text-ink">
+                Live Grounding Telemetry
+              </h2>
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
+                SQLITE SNAPSHOT
+              </span>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Verified operational parameters injected into every diagnostic prompt:
             </p>
-            <dl className="divide-y divide-slate-800/70 text-xs">
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Population / Households</dt>
-                <dd className="font-mono text-white tabular-nums">
+            <dl className="divide-y divide-hairline text-xs">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Population / Households</dt>
+                <dd className="font-mono text-ink tabular-nums">
                   {waterResult.inputs.population.toLocaleString('en-IN')} /{' '}
                   {snapshot.village.totalHouseholds.toLocaleString('en-IN')}
                 </dd>
               </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Water Availability & Tank</dt>
-                <dd className="font-mono text-cyan-300 tabular-nums">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Water Availability &amp; Tank</dt>
+                <dd className="font-mono text-blueprint tabular-nums">
                   {waterResult.waterAvailabilityPct}% · ESR {kpis.waterStoragePct}%
                 </dd>
               </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Electricity & Solar</dt>
-                <dd className="font-mono text-emerald-300 tabular-nums">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Electricity &amp; Solar</dt>
+                <dd className="font-mono text-ok tabular-nums">
                   {kpis.electricityAvailabilityPct}% ({kpis.energySupplyRatioPct}% solar)
                 </dd>
               </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Waste Diversion</dt>
-                <dd className="font-mono text-teal-300 tabular-nums">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Waste Diversion</dt>
+                <dd className="font-mono text-ink tabular-nums">
                   {kpis.wasteDiversionPct}% ({kpis.wastePerformancePct}/100)
                 </dd>
               </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Critical Assets / Alerts</dt>
-                <dd className="font-mono text-amber-300 tabular-nums">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">Critical Assets / Alerts</dt>
+                <dd className="font-mono text-signal tabular-nums">
                   {kpis.criticalInfrastructureCount} assets · {kpis.openAlertsCount} alerts
                 </dd>
               </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">BOQ vs Fiscal Budget</dt>
-                <dd className="font-mono text-white tabular-nums">
+              <div className="py-2 flex justify-between gap-2">
+                <dt className="text-ink-secondary">BOQ vs Fiscal Budget</dt>
+                <dd className="font-mono text-ink tabular-nums">
                   {formatInr(totalBudget)} / {formatInr(snapshot.village.allocatedBudgetInr)}
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 space-y-2.5">
-            <h2 className="font-display text-sm font-semibold text-white">
-              Diagnostic Questions
-            </h2>
-            {PRESET_PROMPTS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                disabled={loading}
-                onClick={() => submitPrompt(q)}
-                className="w-full text-left rounded-lg bg-[#08101E] border border-slate-800 hover:border-teal-400/50 px-3.5 py-2.5 text-xs text-slate-300 hover:text-white transition-colors disabled:opacity-50"
-              >
-                {q}
-              </button>
-            ))}
+          <div className="rounded-[2px] bg-surface border border-hairline p-5 space-y-2.5">
+            <div className="flex items-baseline justify-between border-b border-hairline pb-2">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Diagnostic Questions
+              </h2>
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-olive">
+                PRESETS
+              </span>
+            </div>
+            <div className="space-y-2">
+              {PRESET_PROMPTS.map((q, idx) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => submitPrompt(q)}
+                  className="w-full text-left rounded-[2px] bg-surface-alt border border-hairline hover:border-signal px-3 py-2.5 text-xs text-ink-secondary hover:text-ink transition-colors disabled:opacity-50 flex items-start gap-2"
+                >
+                  <span className="font-mono text-[10px] text-olive pt-0.5 shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span>{q}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Interactive Analyst Feed & Input */}
-        <div className="xl:col-span-8 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 flex flex-col justify-between min-h-[580px]">
+        <div className="xl:col-span-8 rounded-[2px] bg-surface border border-hairline p-5 sm:p-6 flex flex-col justify-between min-h-[580px]">
           <div className="space-y-5 overflow-y-auto max-h-[480px] pr-1">
             {snapshot.recommendations.length === 0 ? (
-              <div className="py-14 text-center space-y-2">
-                <Bot className="h-8 w-8 text-teal-400 mx-auto" />
-                <p className="text-sm font-medium text-white">
+              <div className="py-16 text-center space-y-2.5">
+                <Bot className="h-8 w-8 text-olive mx-auto" />
+                <p className="font-display text-sm font-semibold text-ink">
                   Ready to analyze {snapshot.village.name}
                 </p>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
                   Select a diagnostic question on the left, click Generate AI Village Report, or ask
                   about water storage, +15% population growth, electricity savings, or maintenance.
                 </p>
@@ -242,16 +257,16 @@ export function AIAssistantView({
               snapshot.recommendations.map((rec) => (
                 <article
                   key={rec.id}
-                  className="border-b border-slate-800/80 pb-5 last:border-b-0 space-y-2.5"
+                  className="border-b border-hairline pb-5 last:border-b-0 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-teal-300">{rec.prompt}</span>
-                    <span className="font-mono text-[11px] text-slate-500">
-                      {rec.engine === 'gemini' ? `Gemini (${rec.modelName})` : rec.modelName} ·{' '}
+                    <span className="font-semibold text-signal">{rec.prompt}</span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                      {rec.engine === 'gemini' ? `GEMINI (${rec.modelName})` : rec.modelName} ·{' '}
                       {rec.createdAt.slice(0, 16).replace('T', ' ')}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-[#08101E] border border-slate-800/90 p-4 text-sm text-slate-200 whitespace-pre-line leading-relaxed">
+                  <div className="rounded-[2px] bg-surface-alt border border-hairline p-4 text-sm text-ink whitespace-pre-line leading-relaxed">
                     {rec.response}
                   </div>
                 </article>
@@ -264,7 +279,7 @@ export function AIAssistantView({
               e.preventDefault();
               submitPrompt(prompt);
             }}
-            className="mt-5 pt-4 border-t border-slate-800/80 flex gap-3"
+            className="mt-5 pt-4 border-t border-hairline flex flex-col sm:flex-row gap-2.5"
           >
             <label htmlFor="ai-prompt-input" className="sr-only">
               Ask the AI Village Assistant
@@ -276,12 +291,12 @@ export function AIAssistantView({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={loading}
-              className="flex-1 rounded-lg bg-[#08101E] border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none"
+              className="flex-1 rounded-[2px] bg-surface-alt border border-hairline px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-signal focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !prompt.trim()}
-              className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-400 disabled:opacity-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-[2px] bg-forest text-warmwhite dark:bg-signal-fill dark:text-forest px-4 py-2.5 text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap"
             >
               <Send className="h-4 w-4" />
               {loading ? 'Analyzing...' : 'Analyze'}
