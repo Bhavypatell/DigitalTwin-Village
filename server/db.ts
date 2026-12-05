@@ -1,34 +1,44 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { evaluateSmartAlerts } from '../src/lib/simulation';
 import type {
   AIRecommendationRecord,
   BudgetItem,
   DevelopmentProject,
   EnergyResource,
+  HouseholdWardRecord,
   InfrastructureAsset,
   PopulationRecord,
   SimulationScenario,
+  SmartAlert,
+  TransformerUnit,
   VillageProfile,
   VillageSnapshot,
+  WasteRecord,
   WaterResource,
 } from '../src/lib/types';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'digitaltwin_village.sqlite');
+const DB_PATH = process.env.SQLITE_DB_PATH
+  ? path.resolve(process.cwd(), process.env.SQLITE_DB_PATH)
+  : path.join(DATA_DIR, 'digitaltwin_village.sqlite');
 
 let dbInstance: DatabaseSync | null = null;
 
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
   const db = new DatabaseSync(DB_PATH);
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA journal_mode = WAL;');
   initializeSchema(db);
+  migrateSchema(db);
   seedIfEmpty(db);
+  seedMissingUpgradedRecords(db);
   dbInstance = db;
   return db;
 }
@@ -50,8 +60,15 @@ function initializeSchema(db: DatabaseSync): void {
       daily_water_supply_liters INTEGER NOT NULL,
       per_capita_water_liters REAL NOT NULL,
       distribution_loss_pct REAL NOT NULL,
+      water_storage_capacity_liters INTEGER NOT NULL DEFAULT 185000,
+      current_water_storage_liters INTEGER NOT NULL DEFAULT 79500,
       daily_energy_demand_kwh REAL NOT NULL,
       solar_generation_kwh REAL NOT NULL,
+      grid_supply_kwh REAL NOT NULL DEFAULT 1840,
+      outage_simulated INTEGER NOT NULL DEFAULT 0,
+      allocated_budget_inr INTEGER NOT NULL DEFAULT 11000000,
+      daily_waste_kg REAL NOT NULL DEFAULT 1455,
+      waste_recycled_pct REAL NOT NULL DEFAULT 68,
       updated_at TEXT NOT NULL
     );
 
@@ -125,6 +142,55 @@ function initializeSchema(db: DatabaseSync): void {
       uptime_pct REAL NOT NULL,
       condition TEXT NOT NULL,
       FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS transformers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      village_id INTEGER NOT NULL,
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      zone TEXT NOT NULL,
+      capacity_kva INTEGER NOT NULL,
+      load_pct REAL NOT NULL,
+      temperature_c REAL NOT NULL,
+      status TEXT NOT NULL,
+      condition TEXT NOT NULL,
+      households_served INTEGER NOT NULL,
+      last_serviced TEXT NOT NULL,
+      FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS waste_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      village_id INTEGER NOT NULL,
+      ward_name TEXT NOT NULL,
+      daily_waste_kg REAL NOT NULL,
+      wet_compost_kg REAL NOT NULL,
+      dry_recycled_kg REAL NOT NULL,
+      landfill_kg REAL NOT NULL,
+      collection_coverage_pct REAL NOT NULL,
+      segregation_score REAL NOT NULL,
+      status TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      village_id INTEGER NOT NULL,
+      code TEXT NOT NULL,
+      title TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      category TEXT NOT NULL,
+      related_asset_id INTEGER,
+      related_asset_code TEXT,
+      status TEXT NOT NULL DEFAULT 'Open',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(village_id, code),
+      FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE CASCADE,
+      FOREIGN KEY (related_asset_id) REFERENCES infrastructure(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS population_records (
@@ -209,6 +275,28 @@ function initializeSchema(db: DatabaseSync): void {
   `);
 }
 
+/** Idempotent column migrations for existing SQLite databases created before this upgrade */
+function migrateSchema(db: DatabaseSync): void {
+  const cols = db.prepare('PRAGMA table_info(villages)').all() as Array<{ name: string }>;
+  const existingCols = new Set(cols.map((c) => c.name));
+
+  const migrations: Array<[string, string]> = [
+    ['water_storage_capacity_liters', 'INTEGER NOT NULL DEFAULT 185000'],
+    ['current_water_storage_liters', 'INTEGER NOT NULL DEFAULT 79500'],
+    ['grid_supply_kwh', 'REAL NOT NULL DEFAULT 1840'],
+    ['outage_simulated', 'INTEGER NOT NULL DEFAULT 0'],
+    ['allocated_budget_inr', 'INTEGER NOT NULL DEFAULT 11000000'],
+    ['daily_waste_kg', 'REAL NOT NULL DEFAULT 1455'],
+    ['waste_recycled_pct', 'REAL NOT NULL DEFAULT 68'],
+  ];
+
+  for (const [colName, colDef] of migrations) {
+    if (!existingCols.has(colName)) {
+      db.exec(`ALTER TABLE villages ADD COLUMN ${colName} ${colDef};`);
+    }
+  }
+}
+
 function seedIfEmpty(db: DatabaseSync): void {
   const existing = db.prepare('SELECT COUNT(*) as count FROM villages').get() as { count: number };
   if (existing.count > 0) return;
@@ -220,8 +308,10 @@ function seedIfEmpty(db: DatabaseSync): void {
       name, district, state, is_demo_data, area_sq_km,
       total_population, total_households, annual_growth_rate_pct,
       latitude, longitude, daily_water_supply_liters, per_capita_water_liters,
-      distribution_loss_pct, daily_energy_demand_kwh, solar_generation_kwh, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      distribution_loss_pct, water_storage_capacity_liters, current_water_storage_liters,
+      daily_energy_demand_kwh, solar_generation_kwh, grid_supply_kwh, outage_simulated,
+      allocated_budget_inr, daily_waste_kg, waste_recycled_pct, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const villageRes = insertVillage.run(
@@ -238,8 +328,15 @@ function seedIfEmpty(db: DatabaseSync): void {
     365000,
     70,
     19.5,
+    185000,
+    79500,
     3240,
     1480,
+    1840,
+    0,
+    11000000,
+    1455,
+    68,
     now,
   );
   const villageId = Number(villageRes.lastInsertRowid);
@@ -259,7 +356,7 @@ function seedIfEmpty(db: DatabaseSync): void {
     insertHousehold.run(villageId, w[0], w[1], w[2], w[3], w[4]);
   }
 
-  // Infrastructure Assets (aligned with 3D Digital Village and Leaflet GIS coordinates)
+  // Infrastructure Assets (aligned with 3D Digital Village master plan & Leaflet GIS coordinates)
   const insertInfra = db.prepare(`
     INSERT INTO infrastructure (
       village_id, code, name, category, condition, condition_score, priority, status,
@@ -276,52 +373,52 @@ function seedIfEmpty(db: DatabaseSync): void {
   ]> = [
     [
       'WTR-01', 'North Elevated Water Tank', 'water', 'Critical', 44, 'Urgent', 'Maintenance Required',
-      '140,000 L ESR', 96, 22.5664, 72.9272, -16, -14,
+      '140,000 L ESR', 96, 22.5664, 72.9272, -14.5, -31.5,
       'Riser main joint leakage driving ~19.5% network loss; valve retrofit scheduled.', '2026-11-18',
     ],
     [
       'EDU-01', 'Sundarpur Smart Primary & High School', 'education', 'Good', 86, 'Medium', 'Operational',
-      '520 Students', 84, 22.5658, 72.9304, 15, -13,
+      '520 Students', 84, 22.5658, 72.9304, 19.5, -29.0,
       'Digital classrooms active; rooftop rainwater harvesting functional.', '2026-11-10',
     ],
     [
       'HLT-01', 'Primary Health & Telemedicine Center', 'healthcare', 'Moderate', 68, 'High', 'In Progress',
-      '18 Beds · 24x7 OPD', 89, 22.5636, 72.9311, 17, 9,
+      '18 Beds · 24x7 OPD', 89, 22.5636, 72.9311, 19.5, 13.5,
       'Cold-chain backup battery replacement underway; ambulance bay paved.', '2026-11-24',
     ],
     [
       'ENG-01', 'Community Solar Microgrid Array', 'energy', 'Optimal', 93, 'Low', 'Operational',
-      '320 kW Peak', 78, 22.5624, 72.9268, -20, 14,
+      '320 kW Peak', 78, 22.5624, 72.9268, 19.5, 33.5,
       'Generates ~1,480 kWh/day; powers borewell pumps and LED streetlighting.', '2026-11-28',
     ],
     [
       'CIV-01', 'Gram Panchayat & Digital Twin Hub', 'civic', 'Optimal', 91, 'Low', 'Operational',
-      'Civic Command & GIS', 72, 22.5646, 72.9290, 0, -2,
+      'Civic Command & GIS', 72, 22.5646, 72.9290, 16.5, -11.5,
       'Central community governance hall, broadband hub, and citizen service desk.', '2026-11-29',
     ],
     [
       'WTR-02', 'East Recharge Pond & Filtration Unit', 'water', 'Critical', 49, 'Urgent', 'Maintenance Required',
-      '85,000 L/day Yield', 92, 22.5649, 72.9324, 24, -2,
+      '85,000 L/day Yield', 92, 22.5649, 72.9324, 49.5, 14.0,
       'Desilting and slow-sand filtration media renewal needed before summer peak.', '2026-11-15',
     ],
     [
-      'RDS-01', 'Main Market Spine & Culvert Corridor', 'roads', 'Moderate', 64, 'High', 'In Progress',
-      '3.8 km Paved + Drains', 81, 22.5645, 72.9288, 0, 10,
-      'Stormwater side drains upgraded on 60% of stretch; west culvert pending.', '2026-11-21',
+      'RDS-01', 'Main Market Spine & Entrance Corridor', 'roads', 'Moderate', 64, 'High', 'In Progress',
+      '3.8 km Paved + Drains', 81, 22.5645, 72.9288, 0, 46.5,
+      'Asphalt resurfacing complete; roadside curb & entrance signage active.', '2026-11-21',
     ],
     [
       'AGR-01', 'Drip-Irrigated Cooperative Farmlands', 'agriculture', 'Good', 82, 'Medium', 'Operational',
-      '142 Hectares', 76, 22.5671, 72.9298, -6, -24,
+      '142 Hectares', 76, 22.5671, 72.9298, 22.0, -48.5,
       'Soil moisture sensors piloted on 35% of plots; canal lining reduces seepage.', '2026-11-19',
     ],
     [
       'HSG-01', 'Ward 1–4 Residential Clusters', 'housing', 'Good', 79, 'Medium', 'Operational',
-      '1,042 Households', 88, 22.5632, 72.9282, -10, 4,
+      '1,042 Households', 88, 22.5632, 72.9282, -14.5, 11.5,
       '90% piped water coverage; 173 homes equipped with solar rooftops.', '2026-11-14',
     ],
     [
       'ENG-02', 'Smart LED Streetlight Network', 'energy', 'Good', 84, 'Low', 'Operational',
-      '118 Poles (Solar + Grid)', 91, 22.5651, 72.9281, 7, 3,
+      '118 Poles (Solar + Grid)', 91, 22.5651, 72.9281, 6.0, 24.0,
       'Automated dusk-to-dawn dimming active; 9 poles awaiting battery swaps.', '2026-11-26',
     ],
   ];
@@ -355,7 +452,7 @@ function seedIfEmpty(db: DatabaseSync): void {
   const energySeed: Array<[string, string, number, number, number, string]> = [
     ['South Solar Microgrid Array', 'Solar Microgrid', 320, 1320, 98.4, 'Optimal'],
     ['Rooftop Net-Metered Solar (173 Homes)', 'Solar Microgrid', 86, 160, 96.2, 'Good'],
-    ['11kV Rural Distribution Feeder', 'Grid Feeder', 600, 1760, 94.1, 'Moderate'],
+    ['11kV Rural Distribution Feeder', 'Grid Feeder', 600, 1840, 94.1, 'Moderate'],
     ['Autonomous Solar Streetlights (118 Units)', 'Solar Streetlights', 18, 72, 92.4, 'Good'],
   ];
   for (const e of energySeed) {
@@ -443,8 +540,116 @@ function seedIfEmpty(db: DatabaseSync): void {
   }
 }
 
-export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
+/** Idempotently seeds new upgraded tables & infrastructure landmarks even on pre-existing SQLite files */
+function seedMissingUpgradedRecords(db: DatabaseSync): void {
+  const v = db.prepare('SELECT id FROM villages ORDER BY id ASC LIMIT 1').get() as { id: number } | undefined;
+  if (!v) return;
+  const villageId = v.id;
+  const now = new Date().toISOString();
+
+  // Seed missing upgraded infrastructure assets (Transformer Substation, Drainage System, Waste Facility)
+  const upgradedInfra: Array<[
+    string, string, string, string, number, string, string, string, number, number, number, number, number, string, string,
+  ]> = [
+    [
+      'ELC-01', '11kV Distribution Transformer Substation', 'energy', 'Moderate', 66, 'High', 'Operational',
+      '500 kVA Dual Feeder', 89, 22.5630, 72.9301, 47.0, -7.5,
+      'Evening peak transformer load hits 91% on TX-01; solar load shifting recommended.', '2026-11-27',
+    ],
+    [
+      'DRN-01', 'Stormwater Drainage & Culvert Network', 'roads', 'Moderate', 62, 'High', 'In Progress',
+      '4.2 km Roadside Channels', 78, 22.5642, 72.9285, -7.8, 22.0,
+      'Precast concrete side drains installed along Main Avenue; monsoon desilting due.', '2026-11-23',
+    ],
+    [
+      'WST-01', 'Solid Waste Segregation & Composting Center', 'waste', 'Good', 77, 'Medium', 'Operational',
+      '2.0 Ton/day MRF + NADEP', 82, 22.5621, 72.9258, -46.5, 45.5,
+      'Processes wet organic compost and sorted dry plastics; Ward 3 segregation improving.', '2026-11-25',
+    ],
+  ];
+
+  const checkInfra = db.prepare('SELECT id FROM infrastructure WHERE village_id = ? AND code = ?');
+  const insertInfra = db.prepare(`
+    INSERT INTO infrastructure (
+      village_id, code, name, category, condition, condition_score, priority, status,
+      capacity_label, utilization_pct, latitude, longitude, scene_x, scene_z, notes, last_inspected
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertAsset = db.prepare(`
+    INSERT INTO village_assets (village_id, infrastructure_id, asset_type, model_variant, scene_x, scene_y, scene_z, rotation_y)
+    VALUES (?, ?, ?, ?, ?, 0, ?, 0)
+  `);
+
+  for (const row of upgradedInfra) {
+    const exists = checkInfra.get(villageId, row[0]);
+    if (!exists) {
+      const res = insertInfra.run(villageId, ...row);
+      insertAsset.run(villageId, Number(res.lastInsertRowid), row[2], row[0], row[11], row[12]);
+    }
+  }
+
+  // Seed transformers if empty
+  const txCount = db.prepare('SELECT COUNT(*) as count FROM transformers WHERE village_id = ?').get(villageId) as { count: number };
+  if (txCount.count === 0) {
+    const insertTx = db.prepare(`
+      INSERT INTO transformers (village_id, code, name, zone, capacity_kva, load_pct, temperature_c, status, condition, households_served, last_serviced)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const txSeed: Array<[string, string, string, number, number, number, string, string, number, string]> = [
+      ['TX-01', 'Main Market 250 kVA Transformer', 'Central & West Residential', 250, 91, 74, 'Overloaded', 'Moderate', 482, '2026-10-12'],
+      ['TX-02', 'North School & ESR Pump 160 kVA Unit', 'North Campus & Water Utility', 160, 74, 58, 'Operational', 'Good', 246, '2026-11-02'],
+      ['TX-03', 'East PHC & Canal Feeder 160 kVA Unit', 'East Health & Canal Belt', 160, 79, 63, 'Operational', 'Good', 314, '2026-10-28'],
+    ];
+    for (const t of txSeed) {
+      insertTx.run(villageId, ...t);
+    }
+  }
+
+  // Seed waste_records if empty
+  const wasteCount = db.prepare('SELECT COUNT(*) as count FROM waste_records WHERE village_id = ?').get(villageId) as { count: number };
+  if (wasteCount.count === 0) {
+    const insertWaste = db.prepare(`
+      INSERT INTO waste_records (
+        village_id, ward_name, daily_waste_kg, wet_compost_kg, dry_recycled_kg,
+        landfill_kg, collection_coverage_pct, segregation_score, status, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const wasteSeed: Array<[string, number, number, number, number, number, number, string]> = [
+      ['Ward 1 — Central Square', 385, 192, 104, 89, 95, 84, 'Optimal'],
+      ['Ward 2 — North School Quarter', 330, 158, 86, 86, 91, 79, 'Optimal'],
+      ['Ward 3 — East Canal Belt', 415, 132, 82, 201, 77, 56, 'Overloaded'],
+      ['Ward 4 — South Solar Colony', 325, 168, 92, 65, 93, 86, 'Optimal'],
+    ];
+    for (const w of wasteSeed) {
+      insertWaste.run(villageId, ...w, now);
+    }
+  }
+}
+
+export function resetDemoDatabase(): void {
   const db = getDb();
+  db.exec(`
+    DELETE FROM alerts;
+    DELETE FROM ai_recommendations;
+    DELETE FROM simulation_results;
+    DELETE FROM simulation_scenarios;
+    DELETE FROM budget_items;
+    DELETE FROM development_projects;
+    DELETE FROM population_records;
+    DELETE FROM waste_records;
+    DELETE FROM transformers;
+    DELETE FROM energy_resources;
+    DELETE FROM water_resources;
+    DELETE FROM village_assets;
+    DELETE FROM infrastructure;
+    DELETE FROM households;
+    DELETE FROM villages;
+  `);
+  seedIfEmpty(db);
+  seedMissingUpgradedRecords(db);
+}
+
+function readRawSnapshot(db: DatabaseSync, geminiConfigured: boolean): VillageSnapshot {
   const v = db.prepare('SELECT * FROM villages ORDER BY id ASC LIMIT 1').get() as Record<string, unknown>;
 
   const village: VillageProfile = {
@@ -462,10 +667,30 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
     dailyWaterSupplyLiters: Number(v.daily_water_supply_liters),
     perCapitaWaterLiters: Number(v.per_capita_water_liters),
     distributionLossPct: Number(v.distribution_loss_pct),
+    waterStorageCapacityLiters: Number(v.water_storage_capacity_liters ?? 185000),
+    currentWaterStorageLiters: Number(v.current_water_storage_liters ?? 79500),
     dailyEnergyDemandKwh: Number(v.daily_energy_demand_kwh),
     solarGenerationKwh: Number(v.solar_generation_kwh),
+    gridSupplyKwh: Number(v.grid_supply_kwh ?? 1840),
+    outageSimulated: Boolean(v.outage_simulated),
+    allocatedBudgetInr: Number(v.allocated_budget_inr ?? 11000000),
+    dailyWasteKg: Number(v.daily_waste_kg ?? 1455),
+    wasteRecycledPct: Number(v.waste_recycled_pct ?? 68),
     updatedAt: String(v.updated_at),
   };
+
+  const hhRows = db
+    .prepare('SELECT * FROM households WHERE village_id = ? ORDER BY id ASC')
+    .all(village.id) as Array<Record<string, unknown>>;
+  const households: HouseholdWardRecord[] = hhRows.map((r) => ({
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    wardName: String(r.ward_name),
+    householdCount: Number(r.household_count),
+    pipedWaterConnected: Number(r.piped_water_connected),
+    solarRooftopCount: Number(r.solar_rooftop_count),
+    avgMembers: Number(r.avg_members),
+  }));
 
   const infraRows = db
     .prepare('SELECT * FROM infrastructure WHERE village_id = ? ORDER BY condition_score ASC, id ASC')
@@ -518,6 +743,41 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
     dailyOutputKwh: Number(r.daily_output_kwh),
     uptimePct: Number(r.uptime_pct),
     condition: r.condition as EnergyResource['condition'],
+  }));
+
+  const txRows = db
+    .prepare('SELECT * FROM transformers WHERE village_id = ? ORDER BY id ASC')
+    .all(village.id) as Array<Record<string, unknown>>;
+  const transformers: TransformerUnit[] = txRows.map((r) => ({
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    code: String(r.code),
+    name: String(r.name),
+    zone: String(r.zone),
+    capacityKva: Number(r.capacity_kva),
+    loadPct: Number(r.load_pct),
+    temperatureC: Number(r.temperature_c),
+    status: r.status as TransformerUnit['status'],
+    condition: r.condition as TransformerUnit['condition'],
+    householdsServed: Number(r.households_served),
+    lastServiced: String(r.last_serviced),
+  }));
+
+  const wasteRows = db
+    .prepare('SELECT * FROM waste_records WHERE village_id = ? ORDER BY id ASC')
+    .all(village.id) as Array<Record<string, unknown>>;
+  const wasteRecords: WasteRecord[] = wasteRows.map((r) => ({
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    wardName: String(r.ward_name),
+    dailyWasteKg: Number(r.daily_waste_kg),
+    wetCompostKg: Number(r.wet_compost_kg),
+    dryRecycledKg: Number(r.dry_recycled_kg),
+    landfillKg: Number(r.landfill_kg),
+    collectionCoveragePct: Number(r.collection_coverage_pct),
+    segregationScore: Number(r.segregation_score),
+    status: r.status as WasteRecord['status'],
+    updatedAt: String(r.updated_at),
   }));
 
   const popRows = db
@@ -586,7 +846,7 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
   }));
 
   const recRows = db
-    .prepare('SELECT * FROM ai_recommendations WHERE village_id = ? ORDER BY id DESC LIMIT 12')
+    .prepare('SELECT * FROM ai_recommendations WHERE village_id = ? ORDER BY id DESC LIMIT 16')
     .all(village.id) as Array<Record<string, unknown>>;
   const recommendations: AIRecommendationRecord[] = recRows.map((r) => ({
     id: Number(r.id),
@@ -598,11 +858,38 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
     createdAt: String(r.created_at),
   }));
 
+  const alertRows = db
+    .prepare(
+      `SELECT * FROM alerts WHERE village_id = ?
+       ORDER BY CASE status WHEN 'Open' THEN 0 WHEN 'Acknowledged' THEN 1 ELSE 2 END,
+                CASE severity WHEN 'Critical' THEN 0 WHEN 'Warning' THEN 1 ELSE 2 END,
+                id DESC`,
+    )
+    .all(village.id) as Array<Record<string, unknown>>;
+  const alerts: SmartAlert[] = alertRows.map((r) => ({
+    id: Number(r.id),
+    villageId: Number(r.village_id),
+    code: String(r.code),
+    title: String(r.title),
+    detail: String(r.detail),
+    severity: r.severity as SmartAlert['severity'],
+    category: String(r.category),
+    relatedAssetId: r.related_asset_id !== null && r.related_asset_id !== undefined ? Number(r.related_asset_id) : null,
+    relatedAssetCode: r.related_asset_code ? String(r.related_asset_code) : null,
+    status: r.status as SmartAlert['status'],
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+
   return {
     village,
+    households,
     infrastructure,
     waterResources,
     energyResources,
+    transformers,
+    wasteRecords,
+    alerts,
     populationRecords,
     developmentProjects,
     budgetItems,
@@ -615,4 +902,77 @@ export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
         'Demonstration Dataset — Sundarpur Model Village (Simulated Coordinates & Planning Cost Estimates)',
     },
   };
+}
+
+/** Keeps SQLite alerts synchronized with real village telemetry while preserving user Acknowledged/Resolved statuses */
+function syncAutoAlerts(db: DatabaseSync, snapshot: VillageSnapshot): void {
+  const evaluated = evaluateSmartAlerts(snapshot);
+  const now = new Date().toISOString();
+  const villageId = snapshot.village.id;
+
+  const existingRows = db
+    .prepare('SELECT id, code, status FROM alerts WHERE village_id = ?')
+    .all(villageId) as Array<{ id: number; code: string; status: string }>;
+  const existingByCode = new Map(existingRows.map((r) => [r.code, r]));
+  const activeCodes = new Set(evaluated.map((e) => e.code));
+
+  const insertStmt = db.prepare(`
+    INSERT INTO alerts (
+      village_id, code, title, detail, severity, category,
+      related_asset_id, related_asset_code, status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?)
+  `);
+  const updateStmt = db.prepare(`
+    UPDATE alerts SET
+      title = ?, detail = ?, severity = ?, category = ?,
+      related_asset_id = ?, related_asset_code = ?, updated_at = ?
+    WHERE id = ?
+  `);
+  const autoResolveStmt = db.prepare(`
+    UPDATE alerts SET status = 'Resolved', updated_at = ?
+    WHERE id = ? AND status != 'Resolved'
+  `);
+
+  for (const item of evaluated) {
+    const prev = existingByCode.get(item.code);
+    if (!prev) {
+      insertStmt.run(
+        villageId,
+        item.code,
+        item.title,
+        item.detail,
+        item.severity,
+        item.category,
+        item.relatedAssetId,
+        item.relatedAssetCode,
+        now,
+        now,
+      );
+    } else {
+      updateStmt.run(
+        item.title,
+        item.detail,
+        item.severity,
+        item.category,
+        item.relatedAssetId,
+        item.relatedAssetCode,
+        now,
+        prev.id,
+      );
+    }
+  }
+
+  // Automatically resolve alerts whose underlying trigger condition is now fixed
+  for (const row of existingRows) {
+    if (!activeCodes.has(row.code) && row.status !== 'Resolved') {
+      autoResolveStmt.run(now, row.id);
+    }
+  }
+}
+
+export function getVillageSnapshot(geminiConfigured: boolean): VillageSnapshot {
+  const db = getDb();
+  const raw = readRawSnapshot(db, geminiConfigured);
+  syncAutoAlerts(db, raw);
+  return readRawSnapshot(db, geminiConfigured);
 }

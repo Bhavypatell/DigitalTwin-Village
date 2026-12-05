@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   COMMUNITY_PARK_SPEC,
+  DRAINAGE_CHANNELS,
+  ELECTRICITY_POLES,
   ENTRANCE_GATE_SPEC,
   FARM_PLOTS,
   MASTER_PLAN_TREES,
@@ -15,6 +17,7 @@ import type { VillageTextureSet } from './proceduralTextures';
 interface VillageTerrainAndRoadsProps {
   textures: VillageTextureSet;
   lightingMode: 'day' | 'dusk';
+  outageSimulated: boolean;
   onSelectAssetCode: (code: string) => void;
   onHoverAssetCode: (code: string | null) => void;
 }
@@ -574,10 +577,12 @@ function InstancedVillageTrees() {
 /** Instanced Solar LED Streetlights along Main Avenue, Collector & Residential Streets */
 function InstancedStreetlights({
   lightingMode,
+  outageSimulated,
   onSelect,
   onHover,
 }: {
   lightingMode: 'day' | 'dusk';
+  outageSimulated: boolean;
   onSelect: () => void;
   onHover: (hovering: boolean) => void;
 }) {
@@ -594,26 +599,22 @@ function InstancedStreetlights({
       const dirX = Math.sin(sl.rotationY);
       const dirZ = Math.cos(sl.rotationY);
 
-      // Vertical galvanized pole
       _dummy.position.set(sl.x, 2.75, sl.z);
       _dummy.rotation.set(0, sl.rotationY, 0);
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       poleRef.current!.setMatrixAt(i, _dummy.matrix);
 
-      // Cantilever arm projecting over road
       _dummy.position.set(sl.x + dirX * 0.65, 5.45, sl.z + dirZ * 0.65);
       _dummy.rotation.set(0, sl.rotationY, 0);
       _dummy.updateMatrix();
       armRef.current!.setMatrixAt(i, _dummy.matrix);
 
-      // LED luminaire head
       _dummy.position.set(sl.x + dirX * 1.15, 5.38, sl.z + dirZ * 1.15);
       _dummy.rotation.set(0, sl.rotationY, 0);
       _dummy.updateMatrix();
       lampRef.current!.setMatrixAt(i, _dummy.matrix);
 
-      // Compact solar panel atop pole
       _dummy.position.set(sl.x, 5.75, sl.z);
       _dummy.rotation.set(0.25, sl.rotationY, 0);
       _dummy.updateMatrix();
@@ -631,6 +632,9 @@ function InstancedStreetlights({
   }, [count]);
 
   const isDusk = lightingMode === 'dusk';
+  const lampColor = outageSimulated ? '#94A3B8' : isDusk ? '#FEF08A' : '#E2E8F0';
+  const lampEmissive = outageSimulated ? '#EF4444' : isDusk ? '#FDE047' : '#94A3B8';
+  const lampIntensity = outageSimulated ? 0.25 : isDusk ? 2.4 : 0.25;
 
   return (
     <group
@@ -656,9 +660,9 @@ function InstancedStreetlights({
       <instancedMesh ref={lampRef} args={[undefined, undefined, count]} frustumCulled={false}>
         <boxGeometry args={[0.32, 0.1, 0.56]} />
         <meshStandardMaterial
-          color={isDusk ? '#FEF08A' : '#E2E8F0'}
-          emissive={isDusk ? '#FDE047' : '#94A3B8'}
-          emissiveIntensity={isDusk ? 2.4 : 0.25}
+          color={lampColor}
+          emissive={lampEmissive}
+          emissiveIntensity={lampIntensity}
           roughness={0.3}
         />
       </instancedMesh>
@@ -670,9 +674,108 @@ function InstancedStreetlights({
   );
 }
 
+/** 11kV Distribution Electricity Utility Poles with Steel Crossarms & Ceramic Insulators */
+function UtilityElectricityPoles({
+  outageSimulated,
+  onSelect,
+  onHover,
+}: {
+  outageSimulated: boolean;
+  onSelect: () => void;
+  onHover: (hovering: boolean) => void;
+}) {
+  return (
+    <group
+      name="electricity-utility-poles"
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      {ELECTRICITY_POLES.map((pole) => (
+        <group key={pole.id} position={[pole.x, 0, pole.z]} rotation={[0, pole.rotationY, 0]}>
+          {/* Tapered spun concrete utility mast */}
+          <mesh position={[0, 3.6, 0]} castShadow>
+            <cylinderGeometry args={[0.1, 0.16, 7.2, 8]} />
+            <meshStandardMaterial color="#94A3B8" roughness={0.82} />
+          </mesh>
+          {/* Steel crossarm */}
+          <mesh position={[0, 6.75, 0]} castShadow>
+            <boxGeometry args={[1.65, 0.12, 0.14]} />
+            <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.7} />
+          </mesh>
+          {/* 3 Porcelain HV insulators */}
+          {[-0.65, 0, 0.65].map((ix, idx) => (
+            <mesh key={idx} position={[ix, 6.95, 0]}>
+              <cylinderGeometry args={[0.07, 0.09, 0.24, 8]} />
+              <meshStandardMaterial
+                color={outageSimulated ? '#EF4444' : '#B45309'}
+                emissive={outageSimulated ? '#EF4444' : '#000000'}
+                emissiveIntensity={outageSimulated ? 0.7 : 0}
+                roughness={0.35}
+              />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Roadside Precast Concrete Stormwater Drainage Channels & Cast-Iron Grates */
+function RoadsideDrainageChannels({
+  textures,
+  onSelect,
+  onHover,
+}: {
+  textures: VillageTextureSet;
+  onSelect: () => void;
+  onHover: (hovering: boolean) => void;
+}) {
+  return (
+    <group
+      name="stormwater-drainage-channels"
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      {DRAINAGE_CHANNELS.map((ch) => {
+        const sx = ch.orientation === 'ns' ? ch.width : ch.length;
+        const sz = ch.orientation === 'ns' ? ch.length : ch.width;
+        return (
+          <group key={ch.id} position={[ch.x, 0.05, ch.z]}>
+            {/* Concrete channel surround */}
+            <mesh receiveShadow>
+              <boxGeometry args={[sx, 0.09, sz]} />
+              <meshStandardMaterial color="#8F979E" roughness={0.85} />
+            </mesh>
+            {/* Water flow trough inset */}
+            <mesh position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[ch.orientation === 'ns' ? ch.width * 0.56 : ch.length - 0.8, ch.orientation === 'ns' ? ch.length - 0.8 : ch.width * 0.56]} />
+              <meshStandardMaterial map={textures.waterSurface} color="#3B82A6" roughness={0.28} metalness={0.12} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 export function VillageTerrainAndRoads({
   textures,
   lightingMode,
+  outageSimulated,
   onSelectAssetCode,
   onHoverAssetCode,
 }: VillageTerrainAndRoadsProps) {
@@ -690,6 +793,12 @@ export function VillageTerrainAndRoads({
           onHover={(h) => onHoverAssetCode(h ? 'RDS-01' : null)}
         />
       ))}
+
+      <RoadsideDrainageChannels
+        textures={textures}
+        onSelect={() => onSelectAssetCode('DRN-01')}
+        onHover={(h) => onHoverAssetCode(h ? 'DRN-01' : null)}
+      />
 
       <Crosswalks />
       <CentralRoundabout textures={textures} onSelect={() => onSelectAssetCode('RDS-01')} />
@@ -712,8 +821,15 @@ export function VillageTerrainAndRoads({
 
       <InstancedStreetlights
         lightingMode={lightingMode}
+        outageSimulated={outageSimulated}
         onSelect={() => onSelectAssetCode('ENG-02')}
         onHover={(h) => onHoverAssetCode(h ? 'ENG-02' : null)}
+      />
+
+      <UtilityElectricityPoles
+        outageSimulated={outageSimulated}
+        onSelect={() => onSelectAssetCode('ELC-01')}
+        onHover={(h) => onHoverAssetCode(h ? 'ELC-01' : null)}
       />
     </group>
   );

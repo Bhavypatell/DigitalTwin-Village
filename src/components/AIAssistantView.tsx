@@ -1,29 +1,35 @@
-import { useState } from 'react';
-import { Bot, Cpu, Send, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bot, Cpu, FileSpreadsheet, Send, Sparkles } from 'lucide-react';
 import { computeVillageKPIs, formatInr, runWaterSimulation } from '../lib/simulation';
 import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
 
 interface AIAssistantViewProps {
   snapshot: VillageSnapshot;
   activeWaterSim: WaterSimulationInput;
+  initialPrompt?: string | null;
+  onClearInitialPrompt?: () => void;
   onAsk: (payload: {
     prompt: string;
     mode: 'auto' | 'rule-based';
     waterSimulation: WaterSimulationInput;
+    reportMode?: boolean;
   }) => Promise<{ fallbackReason?: string }>;
 }
 
 const PRESET_PROMPTS = [
-  'Explain current water shortages and quantify what happens if pipeline losses are reduced.',
-  'Identify all critical infrastructure gaps and rank top engineering priorities.',
-  'Compare saved development scenarios and budget cost-benefit estimates.',
-  'Analyze 10-year and 20-year population growth impacts on village utilities.',
-  'Generate a concise executive village development summary for competition judges.',
+  'Which areas are experiencing water shortages?',
+  'Which buildings require maintenance?',
+  'What happens if population increases by 15%?',
+  'How can electricity consumption be reduced?',
+  'Which infrastructure projects should be prioritized?',
+  'Is the available water storage sufficient?',
 ];
 
 export function AIAssistantView({
   snapshot,
   activeWaterSim,
+  initialPrompt,
+  onClearInitialPrompt,
   onAsk,
 }: AIAssistantViewProps) {
   const [prompt, setPrompt] = useState('');
@@ -31,19 +37,16 @@ export function AIAssistantView({
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const consumedPromptRef = useRef<string | null>(null);
 
   const waterResult = runWaterSimulation(activeWaterSim);
-  const kpis = computeVillageKPIs(
-    snapshot.village,
-    snapshot.infrastructure,
-    snapshot.developmentProjects.map((p) => p.progressPct),
-  );
+  const kpis = computeVillageKPIs(snapshot);
   const totalBudget = snapshot.budgetItems.reduce(
     (sum, item) => sum + item.quantity * item.unitPriceInr,
     0,
   );
 
-  const submitPrompt = async (text: string) => {
+  const submitPrompt = async (text: string, reportMode = false) => {
     const clean = text.trim();
     if (!clean) return;
     setLoading(true);
@@ -54,6 +57,7 @@ export function AIAssistantView({
         prompt: clean,
         mode,
         waterSimulation: activeWaterSim,
+        reportMode,
       });
       setPrompt('');
       if (res.fallbackReason) {
@@ -66,48 +70,77 @@ export function AIAssistantView({
     }
   };
 
+  useEffect(() => {
+    if (initialPrompt && initialPrompt !== consumedPromptRef.current) {
+      consumedPromptRef.current = initialPrompt;
+      setPrompt(initialPrompt);
+      submitPrompt(initialPrompt, false);
+      onClearInitialPrompt?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPrompt]);
+
+  const handleGenerateExecutiveReport = () => {
+    submitPrompt(
+      'Generate a comprehensive Smart Village Executive Report covering water storage, electricity & solar readiness, critical maintenance priorities, waste diversion, active alerts, and phased budget strategy.',
+      true,
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-slate-800/80 pb-6">
         <div>
-          <p className="text-xs font-medium text-cyan-300/90">
+          <p className="text-xs font-medium text-teal-300/90">
             Data-Grounded Village Analyst ·{' '}
             {snapshot.runtime.geminiConfigured
-              ? 'Gemini API Available + Deterministic Rule Fallback'
+              ? 'Server Gemini AI Enabled + Deterministic Fallback'
               : 'Deterministic Rule Engine Active (Zero Paid API Required)'}
           </p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
-            AI Village Assistant
+            AI Smart Village Assistant
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Every recommendation is strictly grounded in your live SQLite assets, active water
-            simulation outputs, and itemized budget estimates — never invented statistics.
+            Strictly grounded in live SQLite telemetry — water tank reserves, electricity grid load,
+            waste diversion, smart alerts, asset conditions, and capital budgets.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0E1A2E] border border-slate-800 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={() => setMode('auto')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              mode === 'auto'
-                ? 'bg-cyan-500 text-slate-950 font-semibold'
-                : 'text-slate-300 hover:text-white'
-            }`}
+            disabled={loading}
+            onClick={handleGenerateExecutiveReport}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition-colors whitespace-nowrap"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Auto (Gemini / Rules)
+            <FileSpreadsheet className="h-4 w-4" />
+            Generate AI Village Report
           </button>
-          <button
-            type="button"
-            onClick={() => setMode('rule-based')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              mode === 'rule-based'
-                ? 'bg-cyan-500 text-slate-950 font-semibold'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Cpu className="h-3.5 w-3.5" /> Rule Engine Only
-          </button>
+
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0E1A2E] border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setMode('auto')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                mode === 'auto'
+                  ? 'bg-teal-500 text-slate-950 font-semibold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" /> Auto (Gemini / Rules)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('rule-based')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                mode === 'rule-based'
+                  ? 'bg-teal-500 text-slate-950 font-semibold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5" /> Rule Engine
+            </button>
+          </div>
         </div>
       </section>
 
@@ -127,46 +160,47 @@ export function AIAssistantView({
         <div className="xl:col-span-4 space-y-5">
           <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 space-y-3">
             <h2 className="font-display text-base font-semibold text-white">
-              Live Grounding Context
+              Live Grounding Telemetry
             </h2>
             <p className="text-xs text-slate-400">
-              Exact figures passed into the analyst right now:
+              Verified SQLite metrics passed into every analysis:
             </p>
             <dl className="divide-y divide-slate-800/70 text-xs">
               <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Active Sim Population</dt>
+                <dt className="text-slate-400">Population / Households</dt>
                 <dd className="font-mono text-white tabular-nums">
-                  {waterResult.inputs.population.toLocaleString('en-IN')}
+                  {waterResult.inputs.population.toLocaleString('en-IN')} /{' '}
+                  {snapshot.village.totalHouseholds.toLocaleString('en-IN')}
                 </dd>
               </div>
               <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Water Availability</dt>
+                <dt className="text-slate-400">Water Availability & Tank</dt>
                 <dd className="font-mono text-cyan-300 tabular-nums">
-                  {waterResult.waterAvailabilityPct}% ({waterResult.stressCategory})
+                  {waterResult.waterAvailabilityPct}% · ESR {kpis.waterStoragePct}%
                 </dd>
               </div>
               <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Daily Water Shortage</dt>
-                <dd className="font-mono text-rose-300 tabular-nums">
-                  {waterResult.dailyShortageLpd.toLocaleString('en-IN')} L/d
+                <dt className="text-slate-400">Electricity & Solar</dt>
+                <dd className="font-mono text-emerald-300 tabular-nums">
+                  {kpis.electricityAvailabilityPct}% ({kpis.energySupplyRatioPct}% solar)
                 </dd>
               </div>
               <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Critical Assets</dt>
-                <dd className="font-mono text-amber-300 tabular-nums">
-                  {kpis.criticalAssetCount} / {snapshot.infrastructure.length}
-                </dd>
-              </div>
-              <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Development Score</dt>
+                <dt className="text-slate-400">Waste Diversion</dt>
                 <dd className="font-mono text-teal-300 tabular-nums">
-                  {kpis.villageDevelopmentScore}/100
+                  {kpis.wasteDiversionPct}% ({kpis.wastePerformancePct}/100)
                 </dd>
               </div>
               <div className="py-2 flex justify-between">
-                <dt className="text-slate-400">Estimated Budget</dt>
+                <dt className="text-slate-400">Critical Assets / Alerts</dt>
+                <dd className="font-mono text-amber-300 tabular-nums">
+                  {kpis.criticalInfrastructureCount} assets · {kpis.openAlertsCount} alerts
+                </dd>
+              </div>
+              <div className="py-2 flex justify-between">
+                <dt className="text-slate-400">BOQ vs Fiscal Budget</dt>
                 <dd className="font-mono text-white tabular-nums">
-                  {formatInr(totalBudget)}
+                  {formatInr(totalBudget)} / {formatInr(snapshot.village.allocatedBudgetInr)}
                 </dd>
               </div>
             </dl>
@@ -174,7 +208,7 @@ export function AIAssistantView({
 
           <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 space-y-2.5">
             <h2 className="font-display text-sm font-semibold text-white">
-              One-Click Analytical Prompts
+              Diagnostic Questions
             </h2>
             {PRESET_PROMPTS.map((q) => (
               <button
@@ -182,7 +216,7 @@ export function AIAssistantView({
                 type="button"
                 disabled={loading}
                 onClick={() => submitPrompt(q)}
-                className="w-full text-left rounded-lg bg-[#08101E] border border-slate-800 hover:border-cyan-400/50 px-3.5 py-2.5 text-xs text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+                className="w-full text-left rounded-lg bg-[#08101E] border border-slate-800 hover:border-teal-400/50 px-3.5 py-2.5 text-xs text-slate-300 hover:text-white transition-colors disabled:opacity-50"
               >
                 {q}
               </button>
@@ -191,17 +225,17 @@ export function AIAssistantView({
         </div>
 
         {/* Interactive Analyst Feed & Input */}
-        <div className="xl:col-span-8 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 flex flex-col justify-between min-h-[560px]">
-          <div className="space-y-5 overflow-y-auto max-h-[460px] pr-1">
+        <div className="xl:col-span-8 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 flex flex-col justify-between min-h-[580px]">
+          <div className="space-y-5 overflow-y-auto max-h-[480px] pr-1">
             {snapshot.recommendations.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <Bot className="h-8 w-8 text-cyan-400 mx-auto" />
+              <div className="py-14 text-center space-y-2">
+                <Bot className="h-8 w-8 text-teal-400 mx-auto" />
                 <p className="text-sm font-medium text-white">
                   Ready to analyze {snapshot.village.name}
                 </p>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Select a diagnostic prompt on the left or ask any question about water shortages,
-                  infrastructure gaps, population forecasts, or budget trade-offs.
+                  Select a diagnostic question on the left, click Generate AI Village Report, or ask
+                  about water storage, +15% population growth, electricity savings, or maintenance.
                 </p>
               </div>
             ) : (
@@ -211,7 +245,7 @@ export function AIAssistantView({
                   className="border-b border-slate-800/80 pb-5 last:border-b-0 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-cyan-300">{rec.prompt}</span>
+                    <span className="font-medium text-teal-300">{rec.prompt}</span>
                     <span className="font-mono text-[11px] text-slate-500">
                       {rec.engine === 'gemini' ? `Gemini (${rec.modelName})` : rec.modelName} ·{' '}
                       {rec.createdAt.slice(0, 16).replace('T', ' ')}
@@ -238,16 +272,16 @@ export function AIAssistantView({
             <input
               id="ai-prompt-input"
               type="text"
-              placeholder="Ask about water deficits, critical infrastructure, budget priorities, or scenarios..."
+              placeholder="Ask e.g. 'What happens if population increases by 15%?' or 'Is water storage sufficient?'"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={loading}
-              className="flex-1 rounded-lg bg-[#08101E] border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+              className="flex-1 rounded-lg bg-[#08101E] border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !prompt.trim()}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-400 disabled:opacity-50 transition-colors whitespace-nowrap"
             >
               <Send className="h-4 w-4" />
               {loading ? 'Analyzing...' : 'Analyze'}

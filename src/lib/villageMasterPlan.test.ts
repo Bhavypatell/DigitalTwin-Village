@@ -63,7 +63,7 @@ test('Residential neighborhoods contain 16 organized houses across NW and SW war
   assert.equal(sw.length, 8);
 });
 
-test('All 10 core SQLite infrastructure asset codes map to dedicated 3D landmarks', () => {
+test('All 13 core SQLite infrastructure asset codes map to dedicated 3D landmarks', () => {
   const expectedCodes = [
     'WTR-01',
     'WTR-02',
@@ -71,6 +71,9 @@ test('All 10 core SQLite infrastructure asset codes map to dedicated 3D landmark
     'HLT-01',
     'CIV-01',
     'ENG-01',
+    'ELC-01',
+    'WST-01',
+    'DRN-01',
     'HSG-01',
     'AGR-01',
     'RDS-01',

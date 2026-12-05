@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Menu, RefreshCw } from 'lucide-react';
+import { Bell, Menu, RefreshCw } from 'lucide-react';
 import {
   askVillageAssistant,
   createBudgetItem,
   createInfrastructure,
+  createWasteRecord,
   deleteBudgetItem,
   deleteInfrastructure,
   deleteSimulationScenario,
   fetchVillageSnapshot,
+  resetDemoData,
   saveSimulationScenario,
+  updateAlertStatus,
   updateInfrastructure,
+  updateTransformer,
   updateVillageProfile,
+  updateWasteRecord,
   type BudgetPayload,
   type InfrastructurePayload,
 } from './lib/api';
@@ -20,11 +25,25 @@ import { Village3DView } from './components/Village3DView';
 import { GeoMapView } from './components/GeoMapView';
 import { WaterSimulatorView } from './components/WaterSimulatorView';
 import { PopulationView } from './components/PopulationView';
+import { ElectricityView } from './components/ElectricityView';
 import { InfrastructureView } from './components/InfrastructureView';
+import { WasteManagementView } from './components/WasteManagementView';
 import { BudgetView } from './components/BudgetView';
+import { ScenarioSimulatorView } from './components/ScenarioSimulatorView';
 import { AIAssistantView } from './components/AIAssistantView';
 import { ReportsView } from './components/ReportsView';
-import type { NavSection, VillageSnapshot, WaterSimulationInput } from './lib/types';
+import { SettingsView } from './components/SettingsView';
+import type {
+  AlertStatus,
+  ConditionLevel,
+  NavSection,
+  ProjectStatus,
+  TransformerUnit,
+  VillageProfile,
+  VillageSnapshot,
+  WasteRecord,
+  WaterSimulationInput,
+} from './lib/types';
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
@@ -33,6 +52,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [focus3DAssetId, setFocus3DAssetId] = useState<number | null>(null);
+  const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
 
   const [waterSimInput, setWaterSimInput] = useState<WaterSimulationInput>({
     population: 4850,
@@ -83,6 +103,14 @@ export default function App() {
     setSnapshot(updated);
   };
 
+  const handleUpdateStorage = async (payload: {
+    waterStorageCapacityLiters: number;
+    currentWaterStorageLiters: number;
+  }) => {
+    const updated = await updateVillageProfile(payload);
+    setSnapshot(updated);
+  };
+
   const handleSaveScenario = async (payload: {
     name: string;
     description: string;
@@ -121,6 +149,29 @@ export default function App() {
     }));
   };
 
+  const handleUpdateVillageEnergy = async (payload: {
+    dailyEnergyDemandKwh: number;
+    solarGenerationKwh: number;
+    gridSupplyKwh: number;
+    outageSimulated: boolean;
+  }) => {
+    const updated = await updateVillageProfile(payload);
+    setSnapshot(updated);
+  };
+
+  const handleToggleOutage = async (outageSimulated: boolean) => {
+    const updated = await updateVillageProfile({ outageSimulated });
+    setSnapshot(updated);
+  };
+
+  const handleUpdateTransformer = async (
+    id: number,
+    payload: Partial<Pick<TransformerUnit, 'loadPct' | 'temperatureC' | 'status' | 'condition'>>,
+  ) => {
+    const res = await updateTransformer(id, payload);
+    setSnapshot(res.snapshot);
+  };
+
   const handleCreateInfra = async (payload: InfrastructurePayload) => {
     const res = await createInfrastructure(payload);
     setSnapshot(res.snapshot);
@@ -131,8 +182,46 @@ export default function App() {
     setSnapshot(res.snapshot);
   };
 
+  const handleQuickUpdateAsset = async (
+    id: number,
+    payload: { condition: ConditionLevel; conditionScore: number; status: ProjectStatus },
+  ) => {
+    const res = await updateInfrastructure(id, payload);
+    setSnapshot(res.snapshot);
+  };
+
   const handleDeleteInfra = async (id: number) => {
     const res = await deleteInfrastructure(id);
+    setSnapshot(res.snapshot);
+  };
+
+  const handleCreateWaste = async (payload: {
+    wardName: string;
+    dailyWasteKg: number;
+    wetCompostKg: number;
+    dryRecycledKg: number;
+    collectionCoveragePct: number;
+    segregationScore: number;
+  }) => {
+    const res = await createWasteRecord(payload);
+    setSnapshot(res.snapshot);
+  };
+
+  const handleUpdateWaste = async (
+    id: number,
+    payload: Partial<
+      Pick<
+        WasteRecord,
+        | 'dailyWasteKg'
+        | 'wetCompostKg'
+        | 'dryRecycledKg'
+        | 'collectionCoveragePct'
+        | 'segregationScore'
+        | 'status'
+      >
+    >,
+  ) => {
+    const res = await updateWasteRecord(id, payload);
     setSnapshot(res.snapshot);
   };
 
@@ -146,14 +235,56 @@ export default function App() {
     setSnapshot(res.snapshot);
   };
 
+  const handleUpdateAlertStatus = async (id: number, status: AlertStatus) => {
+    const res = await updateAlertStatus(id, status);
+    setSnapshot(res.snapshot);
+  };
+
   const handleAskAI = async (payload: {
     prompt: string;
     mode: 'auto' | 'rule-based';
     waterSimulation: WaterSimulationInput;
+    reportMode?: boolean;
   }) => {
     const res = await askVillageAssistant(payload);
     setSnapshot(res.snapshot);
     return { fallbackReason: res.fallbackReason };
+  };
+
+  const handleSendScenarioToAI = useCallback((promptText: string) => {
+    setPendingAiPrompt(promptText);
+    setActiveSection('assistant');
+  }, []);
+
+  const handleUpdateVillageSettings = async (
+    payload: Partial<
+      Pick<
+        VillageProfile,
+        | 'name'
+        | 'district'
+        | 'state'
+        | 'waterStorageCapacityLiters'
+        | 'allocatedBudgetInr'
+        | 'gridSupplyKwh'
+        | 'solarGenerationKwh'
+        | 'dailyWasteKg'
+      >
+    >,
+  ) => {
+    const updated = await updateVillageProfile(payload);
+    setSnapshot(updated);
+  };
+
+  const handleResetDemo = async () => {
+    const res = await resetDemoData();
+    setSnapshot(res.snapshot);
+    setWaterSimInput({
+      population: res.snapshot.village.totalPopulation,
+      consumptionPerPersonLpd: res.snapshot.village.perCapitaWaterLiters,
+      availableSupplyLpd: res.snapshot.village.dailyWaterSupplyLiters,
+      distributionLossPct: res.snapshot.village.distributionLossPct,
+      annualGrowthRatePct: res.snapshot.village.annualGrowthRatePct,
+    });
   };
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeSection);
@@ -161,6 +292,8 @@ export default function App() {
     snapshot?.infrastructure.filter(
       (a) => a.condition === 'Critical' || a.priority === 'Urgent',
     ).length ?? 0;
+  const openAlertsCount =
+    snapshot?.alerts.filter((a) => a.status !== 'Resolved').length ?? 0;
 
   return (
     <div className="min-h-screen bg-[#08101E] text-slate-100 flex">
@@ -168,6 +301,7 @@ export default function App() {
         activeSection={activeSection}
         onSelect={setActiveSection}
         criticalCount={criticalCount}
+        openAlertsCount={openAlertsCount}
         villageName={snapshot?.village.name ?? 'Sundarpur Model Village'}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
@@ -191,19 +325,26 @@ export default function App() {
               </span>
               <span aria-hidden="true">/</span>
               <span className="font-medium text-white truncate">
-                {activeNavMeta?.label ?? 'Dashboard'}
+                {activeNavMeta?.label ?? 'Overview'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden md:inline text-xs text-slate-400 whitespace-nowrap">
-              Demonstration Dataset · SQLite Synced
-            </span>
+            {openAlertsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('dashboard')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:border-rose-400/60 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors whitespace-nowrap"
+              >
+                <Bell className="h-3.5 w-3.5 text-rose-400" />
+                {openAlertsCount} Alerts
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveSection('reports')}
-              className="rounded-lg bg-[#111F35] border border-slate-700/90 hover:border-cyan-400/60 px-3.5 py-1.5 text-xs font-medium text-cyan-200 transition-colors whitespace-nowrap"
+              className="rounded-lg bg-[#111F35] border border-slate-700/90 hover:border-teal-400/60 px-3.5 py-1.5 text-xs font-medium text-teal-200 transition-colors whitespace-nowrap"
             >
               Export PDF Report
             </button>
@@ -214,7 +355,7 @@ export default function App() {
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
           {loading ? (
             <div className="space-y-6 animate-pulse">
-              <div className="h-10 w-72 rounded-lg bg-slate-800/70" />
+              <div className="h-36 rounded-2xl bg-slate-800/60" />
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <div key={idx} className="h-28 rounded-xl bg-slate-800/50" />
@@ -231,7 +372,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => loadSnapshot(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-400"
               >
                 <RefreshCw className="h-4 w-4" /> Retry Connection
               </button>
@@ -243,6 +384,7 @@ export default function App() {
                   snapshot={snapshot}
                   onNavigate={setActiveSection}
                   onInspectAssetIn3D={handleInspectAssetIn3D}
+                  onUpdateAlertStatus={handleUpdateAlertStatus}
                 />
               )}
 
@@ -253,6 +395,8 @@ export default function App() {
                   initialFocusAssetId={focus3DAssetId}
                   onClearInitialFocus={() => setFocus3DAssetId(null)}
                   onEditInRegistry={() => setActiveSection('infrastructure')}
+                  onQuickUpdateAsset={handleQuickUpdateAsset}
+                  onToggleOutage={handleToggleOutage}
                 />
               )}
 
@@ -263,21 +407,31 @@ export default function App() {
                 />
               )}
 
+              {activeSection === 'population' && (
+                <PopulationView
+                  snapshot={snapshot}
+                  onUpdateGrowthRate={handleUpdateGrowthRate}
+                />
+              )}
+
               {activeSection === 'water' && (
                 <WaterSimulatorView
                   snapshot={snapshot}
                   simInput={waterSimInput}
                   onChangeSimInput={setWaterSimInput}
                   onApplyToBaseline={handleApplyWaterBaseline}
+                  onUpdateStorage={handleUpdateStorage}
                   onSaveScenario={handleSaveScenario}
                   onDeleteScenario={handleDeleteScenario}
                 />
               )}
 
-              {activeSection === 'population' && (
-                <PopulationView
+              {activeSection === 'electricity' && (
+                <ElectricityView
                   snapshot={snapshot}
-                  onUpdateGrowthRate={handleUpdateGrowthRate}
+                  onUpdateVillageEnergy={handleUpdateVillageEnergy}
+                  onUpdateTransformer={handleUpdateTransformer}
+                  onInspectIn3D={handleInspectAssetIn3D}
                 />
               )}
 
@@ -291,6 +445,15 @@ export default function App() {
                 />
               )}
 
+              {activeSection === 'waste' && (
+                <WasteManagementView
+                  snapshot={snapshot}
+                  onCreateWasteRecord={handleCreateWaste}
+                  onUpdateWasteRecord={handleUpdateWaste}
+                  onInspectIn3D={handleInspectAssetIn3D}
+                />
+              )}
+
               {activeSection === 'budget' && (
                 <BudgetView
                   snapshot={snapshot}
@@ -299,10 +462,20 @@ export default function App() {
                 />
               )}
 
+              {activeSection === 'simulator' && (
+                <ScenarioSimulatorView
+                  snapshot={snapshot}
+                  onSaveScenario={handleSaveScenario}
+                  onSendToAI={handleSendScenarioToAI}
+                />
+              )}
+
               {activeSection === 'assistant' && (
                 <AIAssistantView
                   snapshot={snapshot}
                   activeWaterSim={waterSimInput}
+                  initialPrompt={pendingAiPrompt}
+                  onClearInitialPrompt={() => setPendingAiPrompt(null)}
                   onAsk={handleAskAI}
                 />
               )}
@@ -311,6 +484,14 @@ export default function App() {
                 <ReportsView
                   snapshot={snapshot}
                   activeWaterSim={waterSimInput}
+                />
+              )}
+
+              {activeSection === 'settings' && (
+                <SettingsView
+                  snapshot={snapshot}
+                  onUpdateVillageSettings={handleUpdateVillageSettings}
+                  onResetDemoData={handleResetDemo}
                 />
               )}
             </>

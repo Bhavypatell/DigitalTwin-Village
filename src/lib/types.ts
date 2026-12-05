@@ -2,12 +2,16 @@ export type NavSection =
   | 'dashboard'
   | 'village3d'
   | 'geomap'
-  | 'water'
   | 'population'
+  | 'water'
+  | 'electricity'
   | 'infrastructure'
+  | 'waste'
   | 'budget'
+  | 'simulator'
   | 'assistant'
-  | 'reports';
+  | 'reports'
+  | 'settings';
 
 export type AssetCategory =
   | 'water'
@@ -17,11 +21,14 @@ export type AssetCategory =
   | 'roads'
   | 'housing'
   | 'agriculture'
-  | 'civic';
+  | 'civic'
+  | 'waste';
 
 export type ConditionLevel = 'Optimal' | 'Good' | 'Moderate' | 'Critical';
 export type PriorityLevel = 'Low' | 'Medium' | 'High' | 'Urgent';
 export type ProjectStatus = 'Operational' | 'Planned' | 'In Progress' | 'Maintenance Required';
+export type AlertSeverity = 'Critical' | 'Warning' | 'Info';
+export type AlertStatus = 'Open' | 'Acknowledged' | 'Resolved';
 
 export interface VillageProfile {
   id: number;
@@ -38,9 +45,26 @@ export interface VillageProfile {
   dailyWaterSupplyLiters: number;
   perCapitaWaterLiters: number;
   distributionLossPct: number;
+  waterStorageCapacityLiters: number;
+  currentWaterStorageLiters: number;
   dailyEnergyDemandKwh: number;
   solarGenerationKwh: number;
+  gridSupplyKwh: number;
+  outageSimulated: boolean;
+  allocatedBudgetInr: number;
+  dailyWasteKg: number;
+  wasteRecycledPct: number;
   updatedAt: string;
+}
+
+export interface HouseholdWardRecord {
+  id: number;
+  villageId: number;
+  wardName: string;
+  householdCount: number;
+  pipedWaterConnected: number;
+  solarRooftopCount: number;
+  avgMembers: number;
 }
 
 export interface InfrastructureAsset {
@@ -85,6 +109,50 @@ export interface EnergyResource {
   dailyOutputKwh: number;
   uptimePct: number;
   condition: ConditionLevel;
+}
+
+export interface TransformerUnit {
+  id: number;
+  villageId: number;
+  code: string;
+  name: string;
+  zone: string;
+  capacityKva: number;
+  loadPct: number;
+  temperatureC: number;
+  status: 'Operational' | 'Overloaded' | 'Fault' | 'Offline';
+  condition: ConditionLevel;
+  householdsServed: number;
+  lastServiced: string;
+}
+
+export interface WasteRecord {
+  id: number;
+  villageId: number;
+  wardName: string;
+  dailyWasteKg: number;
+  wetCompostKg: number;
+  dryRecycledKg: number;
+  landfillKg: number;
+  collectionCoveragePct: number;
+  segregationScore: number; // 0 - 100
+  status: 'Optimal' | 'Attention Needed' | 'Overloaded';
+  updatedAt: string;
+}
+
+export interface SmartAlert {
+  id: number;
+  villageId: number;
+  code: string;
+  title: string;
+  detail: string;
+  severity: AlertSeverity;
+  category: string;
+  relatedAssetId: number | null;
+  relatedAssetCode: string | null;
+  status: AlertStatus;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PopulationRecord {
@@ -156,6 +224,126 @@ export interface WaterSimulationResult {
   recommendations: string[];
 }
 
+export interface HouseholdWaterBreakdown {
+  wardName: string;
+  householdCount: number;
+  pipedWaterConnected: number;
+  pipedCoveragePct: number;
+  estimatedDailyDemandLpd: number;
+  estimatedSupplyLpd: number;
+  litersPerHouseholdDay: number;
+  shortageRisk: 'Secure' | 'Watch' | 'Deficit';
+}
+
+export interface ElectricitySimulationInput {
+  households: number;
+  householdDailyKwh: number;
+  civicAndAgriDemandKwh: number;
+  solarGenerationKwh: number;
+  gridSupplyKwh: number;
+  outageSimulated: boolean;
+  transformers?: TransformerUnit[];
+}
+
+export interface ElectricitySimulationResult {
+  totalDemandKwh: number;
+  householdDemandKwh: number;
+  civicAndAgriDemandKwh: number;
+  kwhPerHouseholdDay: number;
+  effectiveSolarKwh: number;
+  effectiveGridKwh: number;
+  totalAvailableKwh: number;
+  shortageKwh: number;
+  surplusKwh: number;
+  availabilityPct: number;
+  renewableSharePct: number;
+  outageActive: boolean;
+  peakTransformerLoadPct: number;
+  overloadedTransformers: number;
+  statusCategory: 'Stable' | 'Tight Reserve' | 'Shortage' | 'Grid Outage';
+  hourlyProfile: Array<{
+    hour: string;
+    demandKw: number;
+    solarKw: number;
+    gridKw: number;
+  }>;
+  recommendations: string[];
+}
+
+export interface WasteSimulationResult {
+  totalDailyWasteKg: number;
+  perCapitaWasteKg: number;
+  wetCompostKg: number;
+  dryRecycledKg: number;
+  landfillKg: number;
+  diversionRatePct: number;
+  avgCollectionCoveragePct: number;
+  performanceScore: number; // 0 - 100
+  excessiveWasteAlert: boolean;
+  overloadedWards: string[];
+  recommendations: string[];
+}
+
+export interface WhatIfScenarioInput {
+  populationGrowthPct: number; // e.g. 0 to 50% growth shock or projection
+  waterSupplyCapacityLpd: number;
+  electricityGenerationKwh: number;
+  householdCount: number;
+  solarPanelCapacityKw: number;
+  developmentBudgetInr: number;
+}
+
+export interface WhatIfScenarioResult {
+  inputs: WhatIfScenarioInput;
+  baseline: {
+    population: number;
+    households: number;
+    waterDemandLpd: number;
+    waterEffectiveSupplyLpd: number;
+    waterShortageLpd: number;
+    electricityDemandKwh: number;
+    electricityAvailableKwh: number;
+    electricityShortageKwh: number;
+    solarGenerationKwh: number;
+  };
+  projected: {
+    population: number;
+    households: number;
+    waterDemandLpd: number;
+    waterEffectiveSupplyLpd: number;
+    waterShortageLpd: number;
+    waterAvailabilityPct: number;
+    electricityDemandKwh: number;
+    electricityAvailableKwh: number;
+    electricityShortageKwh: number;
+    electricityAvailabilityPct: number;
+    solarGenerationKwh: number;
+    renewableSharePct: number;
+  };
+  infrastructureRequirements: {
+    extraWaterTanks: number;
+    extraTransformers: number;
+    extraClassrooms: number;
+    extraHealthBeds: number;
+    extraCompostUnits: number;
+    extraSolarKw: number;
+  };
+  financials: {
+    estimatedExpensesInr: number;
+    budgetAllocatedInr: number;
+    remainingBudgetInr: number;
+    isOverBudget: boolean;
+    breakdown: Array<{ label: string; costInr: number }>;
+  };
+  comparisonSeries: Array<{
+    metric: string;
+    current: number;
+    scenario: number;
+    unit: string;
+  }>;
+  summaryNotes: string[];
+}
+
 export interface PopulationProjectionResult {
   currentPopulation: number;
   currentHouseholds: number;
@@ -214,9 +402,13 @@ export interface ActivityLogItem {
 
 export interface VillageSnapshot {
   village: VillageProfile;
+  households: HouseholdWardRecord[];
   infrastructure: InfrastructureAsset[];
   waterResources: WaterResource[];
   energyResources: EnergyResource[];
+  transformers: TransformerUnit[];
+  wasteRecords: WasteRecord[];
+  alerts: SmartAlert[];
   populationRecords: PopulationRecord[];
   developmentProjects: DevelopmentProject[];
   budgetItems: BudgetItem[];

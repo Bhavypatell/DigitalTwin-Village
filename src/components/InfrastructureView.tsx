@@ -27,13 +27,14 @@ interface InfrastructureViewProps {
 
 const CATEGORIES: AssetCategory[] = [
   'water',
+  'energy',
   'education',
   'healthcare',
-  'energy',
   'roads',
   'housing',
   'agriculture',
   'civic',
+  'waste',
 ];
 const CONDITIONS: ConditionLevel[] = ['Optimal', 'Good', 'Moderate', 'Critical'];
 const PRIORITIES: PriorityLevel[] = ['Low', 'Medium', 'High', 'Urgent'];

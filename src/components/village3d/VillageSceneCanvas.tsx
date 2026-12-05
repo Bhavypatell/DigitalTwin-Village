@@ -10,7 +10,7 @@ import {
   WALKTHROUGH_SPAWN,
   type DigitalTwinMode,
 } from '../../lib/villageMasterPlan';
-import type { DevelopmentProject, InfrastructureAsset } from '../../lib/types';
+import type { AssetCategory, DevelopmentProject, InfrastructureAsset } from '../../lib/types';
 import { createVillageTextureSet } from './proceduralTextures';
 import { VillageTerrainAndRoads } from './VillageTerrainAndRoads';
 import { VillageBuildings } from './VillageBuildings';
@@ -32,6 +32,8 @@ interface VillageSceneCanvasProps {
   navigationMode: NavigationMode;
   selectedAssetCode: string | null;
   hoveredAssetCode: string | null;
+  activeCategoryFilter: 'all' | AssetCategory;
+  outageSimulated: boolean;
   waterLevelPct: number;
   cameraRequest: CameraRequest | null;
   onSelectAssetCode: (code: string) => void;
@@ -428,6 +430,8 @@ function VillageSceneContent({
   navigationMode,
   selectedAssetCode,
   hoveredAssetCode,
+  activeCategoryFilter,
+  outageSimulated,
   waterLevelPct,
   cameraRequest,
   isSoftwareGl,
@@ -448,7 +452,6 @@ function VillageSceneContent({
     };
   }, [textures, invalidate]);
 
-  // Update pointer cursor cleanly on building hover
   useEffect(() => {
     if (navigationMode === 'walkthrough') {
       gl.domElement.style.cursor = 'grab';
@@ -457,10 +460,20 @@ function VillageSceneContent({
     }
   }, [hoveredAssetCode, navigationMode, gl]);
 
-  // Trigger redraw whenever data or visual modes update
   useEffect(() => {
     invalidate();
-  }, [assets, projects, visualizationMode, lightingMode, selectedAssetCode, hoveredAssetCode, waterLevelPct, invalidate]);
+  }, [
+    assets,
+    projects,
+    visualizationMode,
+    lightingMode,
+    selectedAssetCode,
+    hoveredAssetCode,
+    activeCategoryFilter,
+    outageSimulated,
+    waterLevelPct,
+    invalidate,
+  ]);
 
   return (
     <>
@@ -477,6 +490,7 @@ function VillageSceneContent({
       <VillageTerrainAndRoads
         textures={textures}
         lightingMode={lightingMode}
+        outageSimulated={outageSimulated}
         onSelectAssetCode={onSelectAssetCode}
         onHoverAssetCode={onHoverAssetCode}
       />
@@ -486,6 +500,7 @@ function VillageSceneContent({
         textures={textures}
         lightingMode={lightingMode}
         waterLevelPct={waterLevelPct}
+        outageSimulated={outageSimulated}
         onSelectAssetCode={onSelectAssetCode}
         onHoverAssetCode={onHoverAssetCode}
       />
@@ -496,6 +511,8 @@ function VillageSceneContent({
         projects={projects}
         selectedAssetCode={selectedAssetCode}
         hoveredAssetCode={hoveredAssetCode}
+        activeCategoryFilter={activeCategoryFilter}
+        outageSimulated={outageSimulated}
         onSelectAssetCode={onSelectAssetCode}
       />
     </>

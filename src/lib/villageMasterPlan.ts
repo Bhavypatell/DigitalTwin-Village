@@ -214,7 +214,22 @@ export const ROAD_SEGMENTS: RoadSegmentSpec[] = [
   },
 ];
 
-/** Clickable primary infrastructure & village landmarks aligned to SQLite asset codes */
+export interface UtilityPoleSpec {
+  id: string;
+  x: number;
+  z: number;
+  rotationY: number;
+}
+
+export interface DrainageChannelSpec {
+  id: string;
+  x: number;
+  z: number;
+  width: number;
+  length: number;
+  orientation: 'ns' | 'ew';
+}
+
 export const LANDMARK_ANCHORS: LandmarkAnchor[] = [
   {
     assetCode: 'WTR-01',
@@ -289,6 +304,42 @@ export const LANDMARK_ANCHORS: LandmarkAnchor[] = [
     blocksWalkthrough: true,
   },
   {
+    assetCode: 'ELC-01',
+    zoneName: 'East 11kV Distribution Transformer Substation',
+    x: 47.0,
+    z: -10.5,
+    width: 9.0,
+    depth: 7.6,
+    height: 5.2,
+    focusY: 2.6,
+    cameraOffset: [-18, 13, 20],
+    blocksWalkthrough: true,
+  },
+  {
+    assetCode: 'WST-01',
+    zoneName: 'SW Solid Waste Segregation & Composting Center',
+    x: -46.5,
+    z: 46.5,
+    width: 11.0,
+    depth: 8.6,
+    height: 5.2,
+    focusY: 2.5,
+    cameraOffset: [20, 14, 20],
+    blocksWalkthrough: true,
+  },
+  {
+    assetCode: 'DRN-01',
+    zoneName: 'SW Stormwater Drainage & Culvert Basin',
+    x: -23.0,
+    z: 46.5,
+    width: 8.4,
+    depth: 6.4,
+    height: 3.0,
+    focusY: 1.5,
+    cameraOffset: [18, 12, 18],
+    blocksWalkthrough: true,
+  },
+  {
     assetCode: 'HSG-01',
     zoneName: 'SW & NW Residential Neighborhoods',
     x: -14.5,
@@ -336,6 +387,34 @@ export const LANDMARK_ANCHORS: LandmarkAnchor[] = [
     cameraOffset: [16, 11, 16],
     blocksWalkthrough: false,
   },
+];
+
+/** Utility 11kV Distribution Electricity Poles along primary corridors */
+export const ELECTRICITY_POLES: UtilityPoleSpec[] = [
+  { id: 'ep-1', x: 6.2, z: 36, rotationY: 0 },
+  { id: 'ep-2', x: 6.2, z: 22, rotationY: 0 },
+  { id: 'ep-3', x: 6.2, z: 10, rotationY: 0 },
+  { id: 'ep-4', x: 6.2, z: -10, rotationY: 0 },
+  { id: 'ep-5', x: 6.2, z: -24, rotationY: 0 },
+  { id: 'ep-6', x: 18, z: 6.0, rotationY: Math.PI / 2 },
+  { id: 'ep-7', x: 32, z: 6.0, rotationY: Math.PI / 2 },
+  { id: 'ep-8', x: 39.2, z: -6.5, rotationY: 0 },
+  { id: 'ep-9', x: 39.2, z: 12, rotationY: 0 },
+  { id: 'ep-10', x: 39.2, z: 28, rotationY: 0 },
+  { id: 'ep-11', x: -12, z: 6.0, rotationY: Math.PI / 2 },
+  { id: 'ep-12', x: -23.5, z: 6.0, rotationY: Math.PI / 2 },
+  { id: 'ep-13', x: -23.5, z: -12, rotationY: 0 },
+  { id: 'ep-14', x: -23.5, z: 24, rotationY: 0 },
+];
+
+/** Roadside Stormwater Drainage Channels & Grated Culverts along Main Avenue & Collector */
+export const DRAINAGE_CHANNELS: DrainageChannelSpec[] = [
+  { id: 'drn-main-w-south', x: -4.85, z: 28.0, width: 0.65, length: 34.0, orientation: 'ns' },
+  { id: 'drn-main-e-south', x: 4.85, z: 28.0, width: 0.65, length: 34.0, orientation: 'ns' },
+  { id: 'drn-main-w-north', x: -4.85, z: -26.0, width: 0.65, length: 30.0, orientation: 'ns' },
+  { id: 'drn-main-e-north', x: 4.85, z: -26.0, width: 0.65, length: 30.0, orientation: 'ns' },
+  { id: 'drn-coll-s-west', x: -29.0, z: 4.85, width: 0.6, length: 36.0, orientation: 'ew' },
+  { id: 'drn-coll-s-east', x: 29.0, z: 4.85, width: 0.6, length: 36.0, orientation: 'ew' },
 ];
 
 /** School Playground & Community Park footprints (non-building zones that keep clear of roads & buildings) */
@@ -1047,29 +1126,31 @@ export function resolveAssetAnchor(
   const known = LANDMARK_ANCHORS.find((a) => a.assetCode === asset.code);
   if (known) return known;
 
-  // Fallback for newly created assets added via Infrastructure CRUD
+  // Guaranteed non-overlapping open grass expansion plots for newly added DB infrastructure
   const customSlots: Array<[number, number]> = [
-    [49.0, -9.0],
-    [-14.5, -26.0],
-    [48.0, 4.0],
-    [-40.0, 45.0],
+    [28.5, -11.5],
+    [47.5, 47.0],
+    [-12.5, 47.0],
+    [-34.5, 47.0],
+    [22.0, 47.0],
+    [47.5, -40.0],
   ];
   const slot = customSlots[customIndex % customSlots.length];
   return {
     assetCode: asset.code,
-    zoneName: `Village ${asset.category.charAt(0).toUpperCase() + asset.category.slice(1)} Zone`,
+    zoneName: `Village ${asset.category.charAt(0).toUpperCase() + asset.category.slice(1)} Expansion Plot`,
     x: slot[0],
     z: slot[1],
-    width: 7.5,
-    depth: 7.5,
-    height: 6.0,
+    width: 7.4,
+    depth: 7.4,
+    height: 6.2,
     focusY: 3.0,
     cameraOffset: [18, 12, 18],
     blocksWalkthrough: true,
   };
 }
 
-/** Builds rich domain-specific inspector metrics directly from live SQLite snapshot + Water Simulator */
+/** Builds rich domain-specific inspector metrics directly from live SQLite snapshot + Water & Electricity Simulators */
 export function buildAssetInspectorMetrics(
   asset: InfrastructureAsset,
   snapshot: VillageSnapshot,
@@ -1090,17 +1171,19 @@ export function buildAssetInspectorMetrics(
   const metrics: AssetInspectorMetric[] = [];
 
   if (asset.code === 'WTR-01') {
-    const levelPct = Math.max(18, Math.min(100, Math.round(waterSim.waterAvailabilityPct)));
+    const cap = snapshot.village.waterStorageCapacityLiters || esrResource?.capacityLiters || 185000;
+    const cur = snapshot.village.currentWaterStorageLiters ?? Math.round(cap * 0.43);
+    const fillPct = Math.round((cur / Math.max(1, cap)) * 100);
     metrics.push(
       {
-        label: 'Tank Capacity',
-        value: `${(esrResource?.capacityLiters ?? 140000).toLocaleString()} L`,
-        tone: 'accent',
+        label: 'Tank Storage',
+        value: `${cur.toLocaleString()} / ${cap.toLocaleString()} L`,
+        tone: fillPct < 45 ? 'critical' : 'accent',
       },
       {
-        label: 'Live Fill / Availability',
-        value: `${levelPct}% (${waterSim.stressCategory})`,
-        tone: levelPct < 80 ? 'critical' : levelPct < 95 ? 'warn' : 'good',
+        label: 'Storage Fill / Avail.',
+        value: `${fillPct}% fill · ${waterSim.waterAvailabilityPct}% avail.`,
+        tone: fillPct < 45 || waterSim.waterAvailabilityPct < 85 ? 'critical' : 'good',
       },
       {
         label: 'Network Loss',
@@ -1108,8 +1191,8 @@ export function buildAssetInspectorMetrics(
         tone: waterSim.inputs.distributionLossPct > 15 ? 'critical' : 'good',
       },
       {
-        label: 'Effective Supply',
-        value: `${Math.round(waterSim.effectiveSupplyLpd).toLocaleString()} L/day`,
+        label: 'Per Household Supply',
+        value: `${Math.round(waterSim.effectiveSupplyLpd / Math.max(1, snapshot.village.totalHouseholds))} L/hh/day`,
       },
     );
   } else if (asset.code === 'WTR-02') {
@@ -1136,6 +1219,47 @@ export function buildAssetInspectorMetrics(
             : `+${Math.round(waterSim.dailySurplusLpd).toLocaleString()} L/d surplus`,
         tone: waterSim.dailyShortageLpd > 0 ? 'critical' : 'good',
       },
+    );
+  } else if (asset.code === 'ELC-01') {
+    const peakTx = snapshot.transformers[0];
+    const outage = snapshot.village.outageSimulated;
+    metrics.push(
+      {
+        label: 'Grid Feeder Status',
+        value: outage ? 'OUTAGE SIMULATED' : peakTx?.status ?? 'Operational',
+        tone: outage ? 'critical' : peakTx?.status === 'Overloaded' ? 'warn' : 'good',
+      },
+      {
+        label: 'Peak Transformer Load',
+        value: outage ? '0% (Offline)' : `${peakTx?.loadPct ?? 91}% (${peakTx?.temperatureC ?? 74}°C)`,
+        tone: outage ? 'critical' : (peakTx?.loadPct ?? 0) >= 88 ? 'warn' : 'good',
+      },
+      {
+        label: 'Grid Supply Capacity',
+        value: outage ? '0 kWh/day' : `${snapshot.village.gridSupplyKwh.toLocaleString()} kWh/day`,
+        tone: outage ? 'critical' : 'accent',
+      },
+      {
+        label: 'Active Transformers',
+        value: `${snapshot.transformers.length} Substations`,
+      },
+    );
+  } else if (asset.code === 'WST-01') {
+    const totalKg = snapshot.wasteRecords.reduce((s, r) => s + r.dailyWasteKg, 0) || snapshot.village.dailyWasteKg;
+    const diverted = snapshot.wasteRecords.reduce((s, r) => s + r.wetCompostKg + r.dryRecycledKg, 0);
+    const pct = totalKg > 0 ? Math.round((diverted / totalKg) * 100) : snapshot.village.wasteRecycledPct;
+    metrics.push(
+      { label: 'Daily Intake', value: `${Math.round(totalKg).toLocaleString()} kg/day`, tone: 'accent' },
+      { label: 'Diversion Rate', value: `${pct}% Compost/Recycled`, tone: pct >= 70 ? 'good' : 'warn' },
+      { label: 'Facility Capacity', value: asset.capacityLabel },
+      { label: 'Utilization', value: `${asset.utilizationPct}%`, tone: asset.utilizationPct > 85 ? 'warn' : 'good' },
+    );
+  } else if (asset.code === 'DRN-01') {
+    metrics.push(
+      { label: 'Drainage Span', value: asset.capacityLabel, tone: 'accent' },
+      { label: 'Monsoon Flow Capacity', value: `${asset.utilizationPct}% Utilized`, tone: 'warn' },
+      { label: 'Priority Level', value: asset.priority, tone: 'warn' },
+      { label: 'Status', value: asset.status },
     );
   } else if (asset.code === 'HLT-01') {
     metrics.push(
@@ -1177,28 +1301,34 @@ export function buildAssetInspectorMetrics(
         tone: 'good',
       },
       { label: 'Village Solar Share', value: `${solarShare.toFixed(1)}% of demand`, tone: 'good' },
-      { label: 'System Uptime', value: `${solarResource?.uptimePct ?? 98.4}%`, tone: 'good' },
+      {
+        label: 'Outage Mode',
+        value: snapshot.village.outageSimulated ? 'Islanded Microgrid' : 'Grid-Synced',
+        tone: snapshot.village.outageSimulated ? 'warn' : 'good',
+      },
     );
   } else if (asset.code === 'CIV-01') {
     metrics.push(
       { label: 'Governance Scope', value: `${snapshot.village.totalHouseholds.toLocaleString()} Households`, tone: 'accent' },
       { label: 'Village Population', value: snapshot.village.totalPopulation.toLocaleString() },
       { label: 'Active Dev Projects', value: `${snapshot.developmentProjects.length} Tracked`, tone: 'good' },
-      { label: 'Utilization', value: `${asset.utilizationPct}%` },
+      { label: 'Open Smart Alerts', value: `${snapshot.alerts.filter((a) => a.status !== 'Resolved').length} Active` },
     );
   } else if (asset.code === 'HSG-01') {
+    const connected = snapshot.households.reduce((s, w) => s + w.pipedWaterConnected, 0);
+    const pipedPct = Math.round((connected / Math.max(1, snapshot.village.totalHouseholds)) * 100);
     metrics.push(
       { label: 'Total Households', value: snapshot.village.totalHouseholds.toLocaleString(), tone: 'accent' },
-      { label: 'Total Residents', value: snapshot.village.totalPopulation.toLocaleString() },
-      { label: 'Solar Rooftop Homes', value: '173 Net-Metered Units', tone: 'good' },
-      { label: 'Piped Water Coverage', value: '90% Connected', tone: 'good' },
+      { label: 'Water per Home', value: `${Math.round(waterSim.effectiveSupplyLpd / Math.max(1, snapshot.village.totalHouseholds))} L/hh/day` },
+      { label: 'Solar Rooftop Homes', value: `${snapshot.households.reduce((s, w) => s + w.solarRooftopCount, 0)} Units`, tone: 'good' },
+      { label: 'Piped Water Coverage', value: `${pipedPct}% Connected`, tone: pipedPct < 88 ? 'warn' : 'good' },
     );
   } else if (asset.code === 'ENG-02') {
     metrics.push(
       { label: 'Smart LED Poles', value: asset.capacityLabel, tone: 'accent' },
       { label: 'Daily Solar Output', value: `${streetResource?.dailyOutputKwh ?? 72} kWh/day`, tone: 'good' },
       { label: 'Network Uptime', value: `${streetResource?.uptimePct ?? 92.4}%` },
-      { label: 'Utilization', value: `${asset.utilizationPct}%` },
+      { label: 'Grid Mode', value: snapshot.village.outageSimulated ? 'Solar Backup Only' : 'Normal' },
     );
   } else {
     metrics.push(

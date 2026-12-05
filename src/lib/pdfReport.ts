@@ -8,21 +8,26 @@ import {
   runPopulationProjection,
   runWaterSimulation,
 } from './simulation';
-import { generateDeterministicVillageAnalysis } from './ruleEngine';
+import { runDeterministicVillageAdvisor } from './ruleEngine';
 import type { VillageSnapshot, WaterSimulationInput } from './types';
 
 export function generateVillagePdfReport(
   snapshot: VillageSnapshot,
   activeWaterSim: WaterSimulationInput,
 ): string {
-  const { village, infrastructure, developmentProjects, budgetItems, scenarios, recommendations } =
-    snapshot;
-
-  const kpis = computeVillageKPIs(
+  const {
     village,
     infrastructure,
-    developmentProjects.map((p) => p.progressPct),
-  );
+    budgetItems,
+    scenarios,
+    recommendations,
+    transformers,
+    wasteRecords,
+    alerts,
+  } = snapshot;
+
+  const kpis = computeVillageKPIs(snapshot);
+  const { elecSim, wasteSim, storage } = kpis;
   const water = runWaterSimulation(activeWaterSim, 2026);
   const pop = runPopulationProjection(
     village.totalPopulation,
@@ -40,10 +45,10 @@ export function generateVillagePdfReport(
   // Header Banner
   doc.setFillColor(11, 21, 38);
   doc.rect(0, 0, pageWidth, 86, 'F');
-  doc.setTextColor(34, 211, 238);
+  doc.setTextColor(45, 212, 191);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('DIGITALTWIN VILLAGE  |  SMART VILLAGE DEVELOPMENT REPORT', 40, 30);
+  doc.text('DIGITALTWIN VILLAGE  |  SMART VILLAGE DIGITAL TWIN REPORT', 40, 30);
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
@@ -68,7 +73,7 @@ export function generateVillagePdfReport(
   autoTable(doc, {
     startY: cursorY + 10,
     theme: 'grid',
-    headStyles: { fillColor: [14, 116, 144], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [13, 148, 136], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9, textColor: [30, 41, 59] },
     head: [['Metric', 'Measured Value', 'Context / Formula']],
     body: [
@@ -78,30 +83,35 @@ export function generateVillagePdfReport(
         `Annual growth ${village.annualGrowthRatePct}% | Area ${village.areaSqKm} sq. km`,
       ],
       [
-        'Water Availability & Demand',
+        'Water Availability & Tank Reserve',
         `${water.waterAvailabilityPct}% (${water.stressCategory})`,
-        `Net demand ${water.netDailyDemandLpd.toLocaleString('en-IN')} L/d | Shortage ${water.dailyShortageLpd.toLocaleString('en-IN')} L/d`,
+        `ESR ${storage.storageFillPct}% (${storage.reserveHours}h reserve) | Shortage ${water.dailyShortageLpd.toLocaleString('en-IN')} L/d`,
       ],
       [
-        'Energy & Solar Share',
-        `${village.dailyEnergyDemandKwh.toLocaleString('en-IN')} kWh/day`,
-        `Solar generation ${village.solarGenerationKwh.toLocaleString('en-IN')} kWh/d (${kpis.solarSharePct}%)`,
+        'Electricity & Solar Microgrid',
+        `${elecSim.availabilityPct}% (${elecSim.statusCategory})`,
+        `Demand ${elecSim.totalDemandKwh.toLocaleString('en-IN')} kWh/d | Solar ${elecSim.renewableSharePct}% | ${transformers.length} transformers`,
       ],
       [
-        'Infrastructure Health Index',
-        `${kpis.infrastructureHealthPct}%`,
-        `${infrastructure.length} tracked assets (${kpis.criticalAssetCount} critical/urgent)`,
+        'Waste Diversion & Processing',
+        `${wasteSim.performanceScore}/100 (${wasteSim.diversionRatePct}% diverted)`,
+        `${wasteSim.totalDailyWasteKg.toLocaleString('en-IN')} kg/day across ${wasteRecords.length} wards`,
+      ],
+      [
+        'Infrastructure Health & Alerts',
+        `${kpis.infrastructureHealthScore}% (${infrastructure.length} assets)`,
+        `${kpis.criticalInfrastructureCount} critical assets | ${kpis.openAlertsCount} open smart alerts`,
       ],
       [
         'Village Development Score',
-        `${kpis.villageDevelopmentScore} / 100`,
-        'Weighted: Infra 35% + Water 30% + Solar 20% + Projects 15%',
+        `${kpis.developmentScore} / 100`,
+        '5-Pillar Composite: Water 28% + Infra 25% + Elec 20% + Waste 14% + Projects 13%',
       ],
     ],
   });
 
   // 2. Population Analysis
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.text('2. Population Prediction Analysis (Compound Model)', 40, cursorY);
@@ -120,40 +130,41 @@ export function generateVillagePdfReport(
     ],
   });
 
-  // 3. Water Management Analysis
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
+  // 3. Water & Electricity Systems
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text('3. Water Management Simulation Analysis', 40, cursorY);
+  doc.text('3. Water, Electricity & Waste Telemetry', 40, cursorY);
 
   autoTable(doc, {
     startY: cursorY + 10,
     theme: 'grid',
-    headStyles: { fillColor: [14, 116, 144], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [13, 148, 136], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9 },
-    head: [['Parameter', 'Value', 'Calculated Output', 'Value']],
+    head: [['Water Parameter', 'Value', 'Electricity & Waste', 'Value']],
     body: [
-      ['Simulated Population', water.inputs.population.toLocaleString('en-IN'), 'Net Daily Demand', `${water.netDailyDemandLpd.toLocaleString('en-IN')} L/day`],
-      ['Per-Capita Consumption', `${water.inputs.consumptionPerPersonLpd} LPCD`, 'Effective Supply', `${water.effectiveSupplyLpd.toLocaleString('en-IN')} L/day`],
-      ['Available Gross Supply', `${water.inputs.availableSupplyLpd.toLocaleString('en-IN')} L/day`, 'Distribution Loss', `${water.lossVolumeLpd.toLocaleString('en-IN')} L/day`],
-      ['Distribution Loss Rate', `${water.inputs.distributionLossPct}%`, 'Daily Shortage', `${water.dailyShortageLpd.toLocaleString('en-IN')} L/day`],
+      ['Net Daily Demand', `${water.netDailyDemandLpd.toLocaleString('en-IN')} L/day`, 'Electricity Demand', `${elecSim.totalDemandKwh.toLocaleString('en-IN')} kWh/day`],
+      ['Effective Water Supply', `${water.effectiveSupplyLpd.toLocaleString('en-IN')} L/day`, 'Solar + Grid Supply', `${elecSim.totalAvailableKwh.toLocaleString('en-IN')} kWh/day`],
+      ['Distribution Loss Rate', `${water.inputs.distributionLossPct}% (${water.lossVolumeLpd.toLocaleString('en-IN')} L/d)`, 'Peak Transformer Load', `${elecSim.peakTransformerLoadPct}%`],
+      ['ESR Current / Capacity', `${storage.currentStorageLiters.toLocaleString('en-IN')} / ${storage.capacityLiters.toLocaleString('en-IN')} L`, 'Daily Waste Diverted', `${wasteSim.diversionRatePct}% (${wasteSim.wetCompostKg + wasteSim.dryRecycledKg} kg/d)`],
     ],
   });
 
-  // Page 2: Infrastructure, Budget, Scenarios & Recommendations
+  // Page 2: Infrastructure, Smart Alerts & Budget
   doc.addPage();
   cursorY = 48;
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text('4. Infrastructure Condition Registry', 40, cursorY);
+  doc.text('4. Infrastructure Condition Registry (SQLite Synced)', 40, cursorY);
 
   autoTable(doc, {
     startY: cursorY + 10,
     theme: 'striped',
     headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5 },
     bodyStyles: { fontSize: 8.5 },
-    head: [['Code', 'Asset Name', 'Category', 'Condition', 'Score', 'Priority', 'Status']],
+    head: [['DB ID', 'Code', 'Asset Name', 'Category', 'Condition', 'Score', 'Priority', 'Status']],
     body: infrastructure.map((a) => [
+      `#${a.id}`,
       a.code,
       a.name,
       a.category,
@@ -164,16 +175,48 @@ export function generateVillagePdfReport(
     ]),
   });
 
-  // 5. Budget Estimates
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
+  // 5. Smart Alerts Audit
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
+  if (cursorY > 650) {
+    doc.addPage();
+    cursorY = 48;
+  }
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text(`5. Capital Budget Estimates (Total Est.: ${formatInr(budget.totalBudgetInr)})`, 40, cursorY);
+  doc.text(`5. Smart Alerts Audit (${kpis.openAlertsCount} Open / ${alerts.length} Tracked)`, 40, cursorY);
 
   autoTable(doc, {
     startY: cursorY + 10,
     theme: 'grid',
-    headStyles: { fillColor: [14, 116, 144], textColor: 255, fontSize: 8.5 },
+    headStyles: { fillColor: [180, 83, 9], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5 },
+    head: [['Severity', 'Category', 'Alert Title', 'Related Asset', 'Status']],
+    body:
+      alerts.length > 0
+        ? alerts.map((al) => [
+            al.severity,
+            al.category,
+            al.title,
+            al.relatedAssetCode ?? 'Village-Wide',
+            al.status,
+          ])
+        : [['Nominal', 'All', 'No active alerts recorded.', '—', 'Resolved']],
+  });
+
+  // 6. Budget Estimates
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
+  if (cursorY > 640) {
+    doc.addPage();
+    cursorY = 48;
+  }
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`6. Capital Budget Estimates (Total Est.: ${formatInr(budget.totalBudgetInr)})`, 40, cursorY);
+
+  autoTable(doc, {
+    startY: cursorY + 10,
+    theme: 'grid',
+    headStyles: { fillColor: [13, 148, 136], textColor: 255, fontSize: 8.5 },
     bodyStyles: { fontSize: 8.5 },
     head: [['Scenario', 'Sector', 'Item (Estimate)', 'Qty', 'Unit Price (INR)', 'Line Total (Est.)']],
     body: budgetItems.map((b) => [
@@ -186,15 +229,15 @@ export function generateVillagePdfReport(
     ]),
   });
 
-  // 6. Scenario Comparison
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
-  if (cursorY > 680) {
+  // 7. Scenario Comparison
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
+  if (cursorY > 660) {
     doc.addPage();
     cursorY = 48;
   }
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text('6. Development Scenario Comparison', 40, cursorY);
+  doc.text('7. Development Scenario Comparison', 40, cursorY);
 
   autoTable(doc, {
     startY: cursorY + 10,
@@ -211,32 +254,30 @@ export function generateVillagePdfReport(
     ]),
   });
 
-  // 7. Grounded Development Recommendations
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
-  if (cursorY > 660) {
+  // 8. Grounded Recommendations
+  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 22;
+  if (cursorY > 630) {
     doc.addPage();
     cursorY = 48;
   }
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text('7. Grounded Development Recommendations', 40, cursorY);
+  doc.text('8. Grounded AI & Engineering Recommendations', 40, cursorY);
 
   const summaryText =
     recommendations[0]?.response ||
-    generateDeterministicVillageAnalysis('Generate executive development summary', {
-      village,
-      infrastructure,
-      projects: developmentProjects,
-      budgetItems,
-      scenarios,
-      latestWaterSimulation: activeWaterSim,
-    });
+    runDeterministicVillageAdvisor(
+      'Generate executive smart village development summary',
+      snapshot,
+      activeWaterSim,
+      { reportMode: true },
+    ).response;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9);
   doc.setTextColor(30, 41, 59);
   const wrapped = doc.splitTextToSize(summaryText, pageWidth - 80);
-  doc.text(wrapped, 40, cursorY + 16);
+  doc.text(wrapped.slice(0, 32), 40, cursorY + 16);
 
   const filename = `DigitalTwin_Village_Report_${village.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
   doc.save(filename);

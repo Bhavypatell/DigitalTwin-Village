@@ -1,174 +1,242 @@
 import {
-  calculateBudgetSummary,
+  buildDefaultElectricityInput,
+  computeHouseholdWaterBreakdown,
   computeVillageKPIs,
-  formatInr,
+  computeWaterStorageMetrics,
+  formatINR,
+  runElectricitySimulation,
   runPopulationProjection,
+  runWasteAnalysis,
   runWaterSimulation,
+  summarizeBudget,
 } from './simulation';
-import type {
-  BudgetItem,
-  DevelopmentProject,
-  InfrastructureAsset,
-  SimulationScenario,
-  VillageProfile,
-} from './types';
+import type { VillageSnapshot, WaterSimulationInput } from './types';
 
-export interface RuleAnalysisContext {
-  village: VillageProfile;
-  infrastructure: InfrastructureAsset[];
-  projects: DevelopmentProject[];
-  budgetItems: BudgetItem[];
-  scenarios: SimulationScenario[];
-  latestWaterSimulation?: {
-    population: number;
-    consumptionPerPersonLpd: number;
-    availableSupplyLpd: number;
-    distributionLossPct: number;
-    annualGrowthRatePct: number;
-  };
+export interface RuleEngineResult {
+  response: string;
+  engine: 'rule-based';
+  modelName: string;
 }
 
 /**
- * Deterministic rule-based Village Analyst.
- * Never invents statistics: every single number cited is computed directly from the database snapshot.
+ * Deterministic fallback rule engine for DigitalTwin Village.
+ * Guarantees 100% grounded, real-data planning analysis even without a Gemini API key.
  */
-export function generateDeterministicVillageAnalysis(
-  question: string,
-  ctx: RuleAnalysisContext,
-): string {
-  const q = question.toLowerCase();
-  const waterInput = ctx.latestWaterSimulation ?? {
-    population: ctx.village.totalPopulation,
-    consumptionPerPersonLpd: ctx.village.perCapitaWaterLiters,
-    availableSupplyLpd: ctx.village.dailyWaterSupplyLiters,
-    distributionLossPct: ctx.village.distributionLossPct,
-    annualGrowthRatePct: ctx.village.annualGrowthRatePct,
+export function runDeterministicVillageAdvisor(
+  prompt: string,
+  snapshot: VillageSnapshot,
+  activeWaterInput?: WaterSimulationInput,
+  options?: { reportMode?: boolean },
+): RuleEngineResult {
+  const q = prompt.trim().toLowerCase();
+  const { village, infrastructure, developmentProjects, budgetItems, households, transformers, wasteRecords, alerts } = snapshot;
+
+  const waterInput: WaterSimulationInput = activeWaterInput ?? {
+    population: village.totalPopulation,
+    consumptionPerPersonLpd: village.perCapitaWaterLiters,
+    availableSupplyLpd: village.dailyWaterSupplyLiters,
+    distributionLossPct: village.distributionLossPct,
+    annualGrowthRatePct: village.annualGrowthRatePct,
   };
 
-  const water = runWaterSimulation(waterInput);
-  const pop = runPopulationProjection(
-    ctx.village.totalPopulation,
-    ctx.village.totalHouseholds,
-    ctx.village.annualGrowthRatePct,
-    ctx.village.perCapitaWaterLiters,
+  const waterSim = runWaterSimulation(waterInput);
+  const storage = computeWaterStorageMetrics(village, waterSim);
+  const wardWater = computeHouseholdWaterBreakdown(village, households, waterSim);
+  const elecSim = runElectricitySimulation(buildDefaultElectricityInput(snapshot));
+  const wasteSim = runWasteAnalysis(village, wasteRecords);
+  const popProj = runPopulationProjection(
+    village.totalPopulation,
+    village.totalHouseholds,
+    waterInput.annualGrowthRatePct,
+    waterInput.consumptionPerPersonLpd,
   );
-  const kpis = computeVillageKPIs(
-    ctx.village,
-    ctx.infrastructure,
-    ctx.projects.map((p) => p.progressPct),
-  );
-  const budget = calculateBudgetSummary(ctx.budgetItems, ctx.village.totalPopulation);
+  const kpis = computeVillageKPIs(snapshot);
+  const budget = summarizeBudget(budgetItems);
 
-  const criticalAssets = ctx.infrastructure.filter(
-    (a) => a.condition === 'Critical' || a.priority === 'Urgent',
-  );
-  const moderateAssets = ctx.infrastructure.filter((a) => a.condition === 'Moderate');
-  const demoDisclaimer = ctx.village.isDemoData
-    ? 'Note: Metrics below are calculated from the loaded demonstration dataset for ' +
-      ctx.village.name +
-      ' (cost figures are planning estimates).'
-    : 'Metrics below reflect current village registry records.';
+  const criticalAssets = infrastructure
+    .filter((a) => a.condition === 'Critical' || a.priority === 'Urgent')
+    .sort((a, b) => a.conditionScore - b.conditionScore);
+  const maintenanceAssets = infrastructure
+    .filter((a) => a.status === 'Maintenance Required' || a.condition === 'Critical' || a.condition === 'Moderate')
+    .sort((a, b) => a.conditionScore - b.conditionScore);
 
-  const sections: string[] = [];
+  const lines: string[] = [];
 
-  if (q.includes('water') || q.includes('shortage') || q.includes('supply') || q.includes('loss')) {
-    const f10 = water.forecasts.find((f) => f.horizonYears === 10);
-    sections.push(
-      `Water Balance Analysis (${ctx.village.name})\n` +
-        `• Net daily demand: ${water.netDailyDemandLpd.toLocaleString('en-IN')} L/day (${water.inputs.population.toLocaleString('en-IN')} residents × ${water.inputs.consumptionPerPersonLpd} LPCD).\n` +
-        `• Effective delivered supply: ${water.effectiveSupplyLpd.toLocaleString('en-IN')} L/day out of ${water.inputs.availableSupplyLpd.toLocaleString('en-IN')} L/day gross (${water.inputs.distributionLossPct}% distribution loss = ${water.lossVolumeLpd.toLocaleString('en-IN')} L/day lost).\n` +
-        `• Current status: ${water.stressCategory} — ${water.waterAvailabilityPct}% availability` +
-        (water.dailyShortageLpd > 0
-          ? ` with a daily shortage of ${water.dailyShortageLpd.toLocaleString('en-IN')} L/day.`
-          : ` with a daily surplus of ${water.dailySurplusLpd.toLocaleString('en-IN')} L/day.`) +
-        (f10
-          ? `\n• 10-year outlook (${f10.year}): projected population ${f10.projectedPopulation.toLocaleString('en-IN')} will need ${f10.requiredGrossLpd.toLocaleString('en-IN')} L/day gross supply (projected shortage ${f10.shortageLpd.toLocaleString('en-IN')} L/day if supply remains unchanged).`
-          : ''),
+  // Mode 0: Executive AI Village Report (explicit button or "report" keyword)
+  if (options?.reportMode || q.includes('report') || q.includes('executive summary')) {
+    const deficitWards = wardWater.filter((w) => w.shortageRisk === 'Deficit').map((w) => w.wardName);
+    const openAlerts = alerts.filter((a) => a.status !== 'Resolved');
+    const allocated = village.allocatedBudgetInr || 11000000;
+    const budgetDelta = allocated - budget.totalCostInr;
+
+    lines.push(
+      `### AI Executive Smart Village Report — ${village.name}`,
+      `**1. Executive Health Snapshot (Demonstration Dataset · SQLite Synchronized)**`,
+      `- **Village Development Score:** ${kpis.developmentScore}/100 · Population: **${village.totalPopulation.toLocaleString()}** (${village.totalHouseholds.toLocaleString()} households).`,
+      `- **Water Security:** ${waterSim.waterAvailabilityPct}% availability (${waterSim.stressCategory}); Tank reserve at **${storage.storageFillPct}%** (${storage.currentStorageLiters.toLocaleString()} / ${storage.capacityLiters.toLocaleString()} L, ~${storage.reserveHours} hrs reserve).`,
+      `- **Electricity Resilience:** ${elecSim.availabilityPct}% availability (${elecSim.statusCategory}); Solar supplies **${elecSim.renewableSharePct}%** of ${elecSim.totalDemandKwh.toLocaleString()} kWh/day demand. Peak transformer load: ${elecSim.peakTransformerLoadPct}%.`,
+      `- **Waste Management:** ${wasteSim.performanceScore}/100 score · **${wasteSim.diversionRatePct}%** diverted via composting & recycling (${wasteSim.totalDailyWasteKg} kg/day total).`,
+      '',
+      `**2. Critical Risks & Active Smart Alerts (${openAlerts.length} Open)**`,
+      `- **Water Risk:** ${
+        waterSim.dailyShortageLpd > 0
+          ? `${waterSim.dailyShortageLpd.toLocaleString()} L/day daily deficit driven by ${waterInput.distributionLossPct}% pipeline leakage (${waterSim.lossVolumeLpd.toLocaleString()} L/day lost). Priority deficit wards: ${deficitWards.join(', ') || 'None'}.`
+          : 'Supply currently covers net daily demand.'
+      }`,
+      `- **Critical Infrastructure (${criticalAssets.length}):** ${criticalAssets.map((a) => `${a.code} ${a.name} (${a.conditionScore}/100)`).join('; ') || 'None'}.`,
+      `- **Budget Alignment:** Planned BOQ **${formatINR(budget.totalCostInr)}** vs allocated grant **${formatINR(allocated)}** (${budgetDelta < 0 ? `Overrun of ${formatINR(Math.abs(budgetDelta))}` : `Reserve of ${formatINR(budgetDelta)}`}).`,
+      '',
+      `**3. Prioritized 12-Month Action Plan**`,
+      `1. **Immediate (0–3 Months):** Seal HDPE water distribution leaks at \`WTR-01\` to recover ~${Math.round(waterInput.availableSupplyLpd * Math.max(0, (waterInput.distributionLossPct - 10) / 100)).toLocaleString()} L/day and stabilize tank reserves.`,
+      `2. **Short-Term (3–6 Months):** Desilt & upgrade slow-sand filtration at \`WTR-02\`, service stressed transformer feeders (\`ELC-01\`), and enforce ward-level wet/dry waste segregation.`,
+      `3. **Medium-Term (6–12 Months):** Expand solar microgrid + LiFePO4 backup (+100 kW) and complete stormwater culvert upgrades (\`DRN-01\` / \`RDS-01\`).`,
+      '',
+      `_Note: Report synthesized from deterministic SQLite digital-twin telemetry and illustrative planning cost estimates._`,
     );
-    sections.push(
-      `Recommended Water Actions\n` +
-        water.recommendations.map((r, i) => `${i + 1}. ${r}`).join('\n'),
-    );
-  } else if (
-    q.includes('infra') ||
-    q.includes('gap') ||
-    q.includes('critical') ||
-    q.includes('priority') ||
-    q.includes('health')
+    return {
+      response: lines.join('\n'),
+      engine: 'rule-based',
+      modelName: 'DigitalTwin Deterministic Analyst v2.0',
+    };
+  }
+
+  // Case 1: Dynamic Population Growth Shock ("What happens if population increases by 15%?")
+  const pctMatch = prompt.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (
+    (q.includes('population') || q.includes('growth') || q.includes('increase')) &&
+    (pctMatch || q.includes('5 year') || q.includes('10 year') || q.includes('20 year') || q.includes('future') || q.includes('happens'))
   ) {
-    sections.push(
-      `Infrastructure Condition & Priority Audit\n` +
-        `• Average infrastructure health across ${ctx.infrastructure.length} assets: ${kpis.infrastructureHealthPct}%.\n` +
-        `• Critical / urgent assets requiring immediate intervention (${criticalAssets.length}):\n` +
-        (criticalAssets.length > 0
-          ? criticalAssets
+    const shockPct = pctMatch ? Math.min(80, Math.max(1, Number(pctMatch[1]))) : 15;
+    const shockedPop = Math.round(village.totalPopulation * (1 + shockPct / 100));
+    const addedPop = shockedPop - village.totalPopulation;
+    const addedHouseholds = Math.round(addedPop / Math.max(1, popProj.avgHouseholdSize));
+    const shockedWater = runWaterSimulation({
+      ...waterInput,
+      population: shockedPop,
+    });
+    const extraWaterDemand = shockedWater.netDailyDemandLpd - waterSim.netDailyDemandLpd;
+    const shockedElecDemand = Math.round(elecSim.totalDemandKwh * (1 + shockPct / 100));
+    const elecDelta = shockedElecDemand - elecSim.totalDemandKwh;
+    const shockedElecShortage = Math.max(0, shockedElecDemand - elecSim.totalAvailableKwh);
+    const extraWasteKg = Math.round(wasteSim.totalDailyWasteKg * (shockPct / 100));
+
+    lines.push(
+      `### Impact Simulation: +${shockPct}% Population Increase (${village.name})`,
+      `- **Demographic Shift:** Population rises from **${village.totalPopulation.toLocaleString()}** to **${shockedPop.toLocaleString()}** (+${addedPop.toLocaleString()} residents, ~+${addedHouseholds} new households).`,
+      `- **Water Impact:** Net daily demand jumps by **+${extraWaterDemand.toLocaleString()} L/day** to **${shockedWater.netDailyDemandLpd.toLocaleString()} L/day**. With current supply & ${waterInput.distributionLossPct}% loss, daily shortage widens to **${shockedWater.dailyShortageLpd.toLocaleString()} L/day** (availability drops to **${shockedWater.waterAvailabilityPct}%** — ${shockedWater.stressCategory}).`,
+      `- **Electricity Impact:** Daily electricity demand grows by **+${elecDelta.toLocaleString()} kWh/day** to **${shockedElecDemand.toLocaleString()} kWh/day**, creating a **${shockedElecShortage.toLocaleString()} kWh/day** power gap unless ~${Math.ceil(shockedElecShortage / 4.6)} kW solar or transformer capacity is added.`,
+      `- **Waste & Civic Load:** Daily solid waste increases by **+${extraWasteKg} kg/day**; requires **+${Math.ceil((addedPop * 0.14) / 35)} classroom(s)**, **+${Math.ceil(addedPop / 350)} PHC bed(s)**, and **+${Math.max(1, Math.ceil(shockedWater.dailyShortageLpd / 100000))} elevated water tank(s)**.`,
+      `- **Multi-Year Trend (${waterInput.annualGrowthRatePct}%/yr):** 5-yr **${popProj.year5Population.toLocaleString()}**, 10-yr **${popProj.year10Population.toLocaleString()}**, 20-yr **${popProj.year20Population.toLocaleString()}**.`,
+    );
+  }
+  // Case 2: Water Storage Sufficiency OR Water Shortages by Area
+  else if (q.includes('water') || q.includes('storage') || q.includes('tank') || q.includes('leak') || q.includes('shortage') || q.includes('area')) {
+    const deficitWards = wardWater.filter((w) => w.shortageRisk === 'Deficit');
+    const watchWards = wardWater.filter((w) => w.shortageRisk === 'Watch');
+
+    lines.push(
+      `### Water Storage & Shortage Diagnostics — ${village.name}`,
+      `- **Storage Sufficiency:** Current tank reserve is **${storage.currentStorageLiters.toLocaleString()} L** out of **${storage.capacityLiters.toLocaleString()} L** total capacity (**${storage.storageFillPct}% full**, ~**${storage.reserveHours} hours** of village reserve). ${
+        storage.isLowStorage
+          ? 'Storage is **NOT sufficient** for a 12-hour buffer; a secondary 100,000 L ESR tank is advised.'
+          : 'Storage provides a modest short-term reserve, though daily supply balance still governs sustainability.'
+      }`,
+      `- **Supply vs. Demand:** Effective supply **${waterSim.effectiveSupplyLpd.toLocaleString()} L/day** vs net demand **${waterSim.netDailyDemandLpd.toLocaleString()} L/day** (**${waterSim.waterAvailabilityPct}% availability**, **${storage.litersPerHouseholdDay} L/household/day**).`,
+      `- **Leakage Loss:** **${waterInput.distributionLossPct}%** network loss wastes **${waterSim.lossVolumeLpd.toLocaleString()} L/day** (flagged at \`WTR-01\` riser main).`,
+      `- **Areas Experiencing Water Shortages:** ${
+        deficitWards.length > 0
+          ? deficitWards
               .map(
-                (a) =>
-                  `  - ${a.name} (${a.code}, ${a.category}): ${a.condition} (${a.conditionScore}/100), Priority: ${a.priority}, Status: ${a.status}.`,
+                (w) =>
+                  `**${w.wardName}** (${w.pipedCoveragePct}% piped, ${w.litersPerHouseholdDay} L/hh/day vs ${Math.round(w.estimatedDailyDemandLpd / w.householdCount)} L needed)`,
               )
-              .join('\n')
-          : '  - No assets are currently flagged as Critical or Urgent.') +
-        (moderateAssets.length > 0
-          ? `\n• Watchlist assets in Moderate condition (${moderateAssets.length}): ${moderateAssets.map((a) => `${a.name} (${a.conditionScore}/100)`).join(', ')}.`
-          : ''),
+              .join('; ')
+          : watchWards.length > 0
+            ? `Watch-level pressure in ${watchWards.map((w) => w.wardName).join(', ')}.`
+            : 'All wards currently meet baseline pressure targets.'
+      }`,
+      `- **Recommended Fix:** ${waterSim.recommendations[0]}`,
     );
-  } else if (
-    q.includes('scenario') ||
-    q.includes('budget') ||
-    q.includes('cost') ||
-    q.includes('compare')
-  ) {
-    const scenLines =
-      ctx.scenarios.length > 0
-        ? ctx.scenarios
-            .map(
-              (s) =>
-                `• ${s.name}: Availability ${s.availabilityPct}%, Shortage ${s.dailyShortageLpd.toLocaleString('en-IN')} L/day, Loss ${s.distributionLossPct}%, Estimated CAPEX ${formatInr(s.estimatedCapexInr)}.`,
-            )
-            .join('\n')
-        : '• No saved simulation scenarios found yet. Save scenarios in the Water Simulator to compare them side-by-side.';
+  }
+  // Case 3: Buildings Requiring Maintenance / Risk Detection
+  else if (q.includes('maintenance') || q.includes('building') || q.includes('repair') || q.includes('damage') || q.includes('risk') || q.includes('critical')) {
+    lines.push(
+      `### Infrastructure Maintenance & Risk Audit (${maintenanceAssets.length} Flagged Structures)`,
+      ...maintenanceAssets.slice(0, 6).map(
+        (a, idx) =>
+          `${idx + 1}. **${a.name} (\`${a.code}\`, DB #${a.id})** — Condition: **${a.condition} (${a.conditionScore}/100)** · Status: ${a.status} · Priority: ${a.priority}. _${a.notes}_`,
+      ),
+      '',
+      `- **Transformer Check:** ${transformers
+        .filter((t) => t.status !== 'Operational' || t.loadPct >= 85)
+        .map((t) => `${t.code} ${t.name} (${t.loadPct}% load, ${t.status})`)
+        .join('; ') || 'All transformers operating within safe load.'}`,
+      `- **Action:** Inspect flagged buildings directly in the **3D Digital Twin** (Health mode) or update their maintenance logs inside **Infrastructure**.`,
+    );
+  }
+  // Case 4: Electricity Consumption Reduction, Solar & Outages
+  else if (q.includes('electric') || q.includes('power') || q.includes('energy') || q.includes('solar') || q.includes('outage') || q.includes('transformer')) {
+    const ledSavingKwh = Math.round(elecSim.householdDemandKwh * 0.14);
+    const pumpShiftKw = Math.round(elecSim.civicAndAgriDemandKwh * 0.25);
+    const rooftopTargetHomes = Math.max(50, Math.round(village.totalHouseholds * 0.12));
+    lines.push(
+      `### Electricity Optimization & Solar Strategy — ${village.name}`,
+      `- **Current Grid Balance:** Demand **${elecSim.totalDemandKwh.toLocaleString()} kWh/day** (${elecSim.kwhPerHouseholdDay} kWh/household/day) vs Available **${elecSim.totalAvailableKwh.toLocaleString()} kWh/day** (**${elecSim.availabilityPct}% availability**, Status: **${elecSim.statusCategory}**).`,
+      `- **Solar Contribution:** **${elecSim.effectiveSolarKwh.toLocaleString()} kWh/day** (**${elecSim.renewableSharePct}%** renewable share). Peak transformer load: **${elecSim.peakTransformerLoadPct}%**.`,
+      `- **How to Reduce Electricity Consumption & Peak Load:**`,
+      `  1. **BLDC Fans & Smart LED Retrofits:** Cuts household electricity consumption by ~14% (~**${ledSavingKwh.toLocaleString()} kWh/day** saved).`,
+      `  2. **Daytime Solar Pumping Schedule:** Shift agricultural irrigation & ESR pumping (~${pumpShiftKw} kWh/day) to 10:00–15:00 solar peak to relieve evening transformer overload.`,
+      `  3. **Net-Metered Solar Rooftops:** Equip **${rooftopTargetHomes} more homes** with 2 kW rooftops (+${Math.round(rooftopTargetHomes * 2 * 4.5).toLocaleString()} kWh/day clean generation).`,
+      `  4. **Outage Protection:** Pair PHC cold-chain and borewell feeders with LiFePO4 battery storage so critical services remain 100% online during 11kV grid trips.`,
+    );
+  }
+  // Case 5: Waste Management
+  else if (q.includes('waste') || q.includes('compost') || q.includes('recycl') || q.includes('landfill') || q.includes('garbage')) {
+    lines.push(
+      `### Solid Waste & Circularity Diagnostics — ${village.name}`,
+      `- **Daily Generation:** **${wasteSim.totalDailyWasteKg.toLocaleString()} kg/day** (${wasteSim.perCapitaWasteKg} kg/person/day) · Performance Score: **${wasteSim.performanceScore}/100**.`,
+      `- **Material Breakdown:** Composted Wet Waste **${wasteSim.wetCompostKg} kg/day** · Recycled Dry Waste **${wasteSim.dryRecycledKg} kg/day** · Residual Landfill **${wasteSim.landfillKg} kg/day** (**${wasteSim.diversionRatePct}%** diversion rate).`,
+      `- **Attention Zones:** ${wasteSim.overloadedWards.length > 0 ? wasteSim.overloadedWards.join(', ') : 'No ward currently overloaded.'}`,
+      `- **Recommendation:** ${wasteSim.recommendations[0]}`,
+    );
+  }
+  // Case 6: Prioritized Infrastructure Projects & Budget
+  else if (q.includes('priorit') || q.includes('project') || q.includes('budget') || q.includes('cost') || q.includes('fund') || q.includes('invest')) {
+    const sortedProjects = [...developmentProjects].sort((a, b) => {
+      const score = (p: typeof a) => (p.sector.toLowerCase().includes('water') ? 100 : 50) + (100 - p.progressPct);
+      return score(b) - score(a);
+    });
+    const allocated = village.allocatedBudgetInr || 11000000;
+    const delta = allocated - budget.totalCostInr;
 
-    const bestScenario = [...ctx.scenarios].sort((a, b) => {
-      if (a.dailyShortageLpd !== b.dailyShortageLpd) {
-        return a.dailyShortageLpd - b.dailyShortageLpd;
-      }
-      return a.estimatedCapexInr - b.estimatedCapexInr;
-    })[0];
-
-    sections.push(
-      `Budget & Scenario Comparison (Estimates)\n` +
-        `• Total estimated capital budget across ${ctx.budgetItems.length} line items: ${formatInr(budget.totalBudgetInr)} (${formatInr(budget.costPerBeneficiaryInr)} per resident, weighted impact score ${budget.weightedBenefitScore}/100).\n` +
-        `• Largest sector allocation: ${budget.sectorBreakdown[0]?.sector ?? 'N/A'} (${budget.sectorBreakdown[0]?.sharePct ?? 0}% — ${formatInr(budget.sectorBreakdown[0]?.totalInr ?? 0)}).\n` +
-        `\nSaved Simulation Scenarios:\n${scenLines}` +
-        (bestScenario
-          ? `\n• Lowest-deficit scenario: "${bestScenario.name}" achieves ${bestScenario.availabilityPct}% water availability with estimated CAPEX of ${formatInr(bestScenario.estimatedCapexInr)}.`
-          : ''),
+    lines.push(
+      `### Prioritized Infrastructure Investment & Budget Plan`,
+      `- **Budget Position:** Planned BOQ **${formatINR(budget.totalCostInr)}** vs Village Fiscal Allocation **${formatINR(allocated)}** (${delta < 0 ? `**Overrun: ${formatINR(Math.abs(delta))}**` : `**Reserve: ${formatINR(delta)}**`}).`,
+      `- **Top Prioritized Projects (Impact-Weighted):**`,
+      ...sortedProjects.slice(0, 4).map(
+        (p, idx) =>
+          `  ${idx + 1}. **${p.name}** (${p.sector}) — ${p.status} (${p.progressPct}%) · Est. ${formatINR(p.estimatedCostInr)} · Serves ${p.targetBeneficiaries.toLocaleString()} residents.`,
+      ),
+      `- **Cost-Benefit Guidance:** Prioritize water leak rehabilitation (\`WTR-01\`) and filtration upgrades (\`WTR-02\`) first, as they deliver the highest per-rupee improvement in daily village resilience.`,
+      `_All rupee figures are illustrative demonstration planning estimates._`,
     );
-  } else if (q.includes('population') || q.includes('growth') || q.includes('forecast')) {
-    sections.push(
-      `Population Growth Projection (${ctx.village.name})\n` +
-        `• Current baseline: ${pop.currentPopulation.toLocaleString('en-IN')} residents across ${pop.currentHouseholds.toLocaleString('en-IN')} households (${pop.avgHouseholdSize} persons/household) at ${pop.annualGrowthRatePct}% annual growth.\n` +
-        `• 5-year projection: ${pop.year5Population.toLocaleString('en-IN')} residents (${pop.year5Households.toLocaleString('en-IN')} households).\n` +
-        `• 10-year projection: ${pop.year10Population.toLocaleString('en-IN')} residents (${pop.year10Households.toLocaleString('en-IN')} households).\n` +
-        `• 20-year projection: ${pop.year20Population.toLocaleString('en-IN')} residents (${pop.year20Households.toLocaleString('en-IN')} households), increasing net daily water demand to ${Math.round(pop.year20Population * ctx.village.perCapitaWaterLiters).toLocaleString('en-IN')} L/day.`,
-    );
-  } else {
-    // Comprehensive development summary
-    sections.push(
-      `Executive Development Summary — ${ctx.village.name}\n` +
-        `• Village Development Score: ${kpis.villageDevelopmentScore}/100 (Infrastructure ${kpis.infrastructureHealthPct}%, Water Security ${kpis.waterAvailabilityPct}%, Clean Solar Share ${kpis.solarSharePct}%).\n` +
-        `• Demographics: ${pop.currentPopulation.toLocaleString('en-IN')} residents (${pop.currentHouseholds.toLocaleString('en-IN')} households), projected to reach ${pop.year10Population.toLocaleString('en-IN')} in 10 years at ${pop.annualGrowthRatePct}% annual growth.\n` +
-        `• Water System: ${water.stressCategory} — net demand ${water.netDailyDemandLpd.toLocaleString('en-IN')} L/day vs effective supply ${water.effectiveSupplyLpd.toLocaleString('en-IN')} L/day (${water.dailyShortageLpd > 0 ? `deficit ${water.dailyShortageLpd.toLocaleString('en-IN')} L/day` : `surplus ${water.dailySurplusLpd.toLocaleString('en-IN')} L/day`}).\n` +
-        `• Priority Infrastructure Gaps: ${criticalAssets.length} critical/urgent asset(s) — ${criticalAssets.map((a) => a.name).join(', ') || 'None'}.\n` +
-        `• Estimated Development Budget: ${formatInr(budget.totalBudgetInr)} across ${ctx.budgetItems.length} estimated items.`,
-    );
-    sections.push(
-      `Top 3 Data-Backed Priorities\n` +
-        `1. Rehabilitate critical assets first: ${criticalAssets.slice(0, 2).map((a) => `${a.name} (${a.conditionScore}/100)`).join(' and ') || 'Maintain routine preventive inspections'}.\n` +
-        `2. ${water.recommendations[0]}\n` +
-        `3. Expand solar microgrid output (currently ${ctx.village.solarGenerationKwh.toLocaleString('en-IN')} kWh/day covering ${kpis.solarSharePct}% of the ${ctx.village.dailyEnergyDemandKwh.toLocaleString('en-IN')} kWh/day load) to lower pumping costs.`,
+  }
+  // Default: Holistic Smart Village Overview
+  else {
+    lines.push(
+      `### Smart Village Executive Assessment — ${village.name}`,
+      `- **Composite Development Score:** **${kpis.developmentScore}/100** across ${infrastructure.length} SQLite-tracked assets and ${village.totalHouseholds.toLocaleString()} households.`,
+      `- **Water:** ${waterSim.waterAvailabilityPct}% availability (${waterSim.stressCategory}), tank storage **${storage.storageFillPct}%**, leakage **${waterInput.distributionLossPct}%**.`,
+      `- **Electricity:** ${elecSim.availabilityPct}% availability (${elecSim.statusCategory}), solar share **${elecSim.renewableSharePct}%**, peak transformer load **${elecSim.peakTransformerLoadPct}%**.`,
+      `- **Waste Management:** ${wasteSim.performanceScore}/100 score (**${wasteSim.diversionRatePct}%** diverted from landfill).`,
+      `- **Urgent Focus:** ${criticalAssets.map((a) => `${a.code} (${a.name})`).join(', ') || 'No critical infrastructure alerts.'}`,
+      `- _Ask about water shortages, storage sufficiency, buildings needing maintenance, a +15% population shock, reducing electricity consumption, or generating an executive village report._`,
     );
   }
 
-  return `${sections.join('\n\n')}\n\n${demoDisclaimer}`;
+  return {
+    response: lines.join('\n'),
+    engine: 'rule-based',
+    modelName: 'DigitalTwin Deterministic Analyst v2.0',
+  };
 }

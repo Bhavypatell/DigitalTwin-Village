@@ -3,15 +3,18 @@ import {
   Activity,
   AlertTriangle,
   Building2,
+  Check,
   ChevronDown,
   ChevronUp,
   Compass,
   Droplets,
+  Filter,
   Footprints,
   HardHat,
   Layers,
   MapPin,
   Moon,
+  PowerOff,
   RotateCcw,
   Sun,
   X,
@@ -24,7 +27,13 @@ import {
   resolveAssetAnchor,
   type DigitalTwinMode,
 } from '../lib/villageMasterPlan';
-import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
+import type {
+  AssetCategory,
+  ConditionLevel,
+  ProjectStatus,
+  VillageSnapshot,
+  WaterSimulationInput,
+} from '../lib/types';
 import {
   getCameraRequestForAsset,
   VillageSceneCanvas,
@@ -38,6 +47,11 @@ interface Village3DViewProps {
   initialFocusAssetId: number | null;
   onClearInitialFocus: () => void;
   onEditInRegistry: () => void;
+  onQuickUpdateAsset: (
+    id: number,
+    payload: { condition: ConditionLevel; conditionScore: number; status: ProjectStatus },
+  ) => Promise<void>;
+  onToggleOutage: (outageSimulated: boolean) => Promise<void>;
 }
 
 const MODE_OPTIONS: Array<{
@@ -53,13 +67,28 @@ const MODE_OPTIONS: Array<{
   { id: 'projects', label: 'Development Projects', shortLabel: 'Projects', icon: HardHat },
 ];
 
+const CATEGORY_FILTERS: Array<{ id: 'all' | AssetCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'water', label: 'Water' },
+  { id: 'energy', label: 'Electricity' },
+  { id: 'education', label: 'Education' },
+  { id: 'healthcare', label: 'Healthcare' },
+  { id: 'housing', label: 'Housing' },
+  { id: 'roads', label: 'Roads & Drains' },
+  { id: 'waste', label: 'Waste' },
+  { id: 'civic', label: 'Civic' },
+  { id: 'agriculture', label: 'Farms' },
+];
+
 const QUICK_LANDMARKS: Array<{ code: string; label: string }> = [
   { code: 'WTR-01', label: 'Water Tank' },
-  { code: 'WTR-02', label: 'Treatment Plant' },
+  { code: 'WTR-02', label: 'Treatment' },
   { code: 'EDU-01', label: 'School' },
   { code: 'HLT-01', label: 'Hospital' },
-  { code: 'CIV-01', label: 'Panchayat' },
+  { code: 'ELC-01', label: 'Transformer' },
   { code: 'ENG-01', label: 'Solar Plant' },
+  { code: 'DRN-01', label: 'Drainage' },
+  { code: 'WST-01', label: 'Waste Center' },
 ];
 
 export function Village3DView({
@@ -68,9 +97,12 @@ export function Village3DView({
   initialFocusAssetId,
   onClearInitialFocus,
   onEditInRegistry,
+  onQuickUpdateAsset,
+  onToggleOutage,
 }: Village3DViewProps) {
   const assets = snapshot.infrastructure;
   const projects = snapshot.developmentProjects;
+  const outageSimulated = snapshot.village.outageSimulated;
 
   const waterSimResult = useMemo(
     () => runWaterSimulation(activeWaterSim),
@@ -91,10 +123,13 @@ export function Village3DView({
   );
   const [hoveredAssetCode, setHoveredAssetCode] = useState<string | null>(null);
   const [visualizationMode, setVisualizationMode] = useState<DigitalTwinMode>('normal');
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<'all' | AssetCategory>('all');
   const [lightingMode, setLightingMode] = useState<'day' | 'dusk'>('day');
   const [navigationMode, setNavigationMode] = useState<NavigationMode>('orbit');
   const [dockOpen, setDockOpen] = useState(true);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [savingQuickEdit, setSavingQuickEdit] = useState(false);
+  const [quickSavedMsg, setQuickSavedMsg] = useState<string | null>(null);
 
   const requestCounterRef = useRef(1);
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
@@ -102,6 +137,25 @@ export function Village3DView({
   const selectedAsset = useMemo(
     () => (selectedAssetCode ? assets.find((a) => a.code === selectedAssetCode) ?? null : null),
     [assets, selectedAssetCode],
+  );
+
+  const [editCondition, setEditCondition] = useState<ConditionLevel>('Good');
+  const [editStatus, setEditStatus] = useState<ProjectStatus>('Operational');
+
+  useEffect(() => {
+    if (selectedAsset) {
+      setEditCondition(selectedAsset.condition);
+      setEditStatus(selectedAsset.status);
+      setQuickSavedMsg(null);
+    }
+  }, [selectedAsset]);
+
+  const filteredAssets = useMemo(
+    () =>
+      activeCategoryFilter === 'all'
+        ? assets
+        : assets.filter((a) => a.category === activeCategoryFilter),
+    [assets, activeCategoryFilter],
   );
 
   const selectedMetrics = useMemo(
@@ -117,7 +171,7 @@ export function Village3DView({
     return resolveAssetAnchor(selectedAsset).zoneName;
   }, [selectedAsset]);
 
-  // Focus on an asset when navigated from Dashboard, GIS Map, or Infrastructure CRUD
+  // Focus on an asset when navigated from Dashboard, GIS Map, Smart Alerts, or Infrastructure CRUD
   useEffect(() => {
     if (initialFocusAssetId === null) return;
     const match = assets.find((a) => a.id === initialFocusAssetId);
@@ -163,10 +217,37 @@ export function Village3DView({
     });
   }, []);
 
-  // Keyboard shortcuts: H toggles bottom dock, Escape exits walkthrough or closes inspector
+  const handleSaveQuickStatus = async () => {
+    if (!selectedAsset) return;
+    setSavingQuickEdit(true);
+    setQuickSavedMsg(null);
+    const scoreMap: Record<ConditionLevel, number> = {
+      Optimal: 93,
+      Good: 82,
+      Moderate: 64,
+      Critical: 42,
+    };
+    try {
+      await onQuickUpdateAsset(selectedAsset.id, {
+        condition: editCondition,
+        conditionScore: scoreMap[editCondition],
+        status: editStatus,
+      });
+      setQuickSavedMsg('Synced to SQLite & 3D Twin');
+    } finally {
+      setSavingQuickEdit(false);
+    }
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
       if (e.key.toLowerCase() === 'h') {
         setDockOpen((v) => !v);
       } else if (e.key === 'Escape') {
@@ -182,21 +263,30 @@ export function Village3DView({
   }, [navigationMode, selectedAssetCode]);
 
   const modeLegendText = useMemo(() => {
+    if (outageSimulated) {
+      return (
+        <>
+          <span className="font-semibold text-rose-400">GRID OUTAGE SIMULATED:</span>{' '}
+          <span className="text-slate-200">
+            11kV Transformer offline · Solar microgrid &amp; rooftop homes supplying critical backup
+          </span>
+        </>
+      );
+    }
     switch (visualizationMode) {
       case 'health':
         return (
           <>
             <span className="font-medium text-white">Infrastructure Health:</span>{' '}
-            <span className="text-emerald-300">Optimal</span> ·{' '}
-            <span className="text-sky-300">Good</span> ·{' '}
-            <span className="text-amber-300">Moderate</span> ·{' '}
-            <span className="text-rose-400">Critical</span>
+            <span className="text-emerald-300">Normal</span> ·{' '}
+            <span className="text-amber-300">Warning</span> ·{' '}
+            <span className="text-rose-400">Critical</span> (SQLite synced)
           </>
         );
       case 'water':
         return (
           <>
-            <span className="font-medium text-white">Water Network:</span>{' '}
+            <span className="font-medium text-white">Water &amp; Drainage Network:</span>{' '}
             <span className="text-blue-300">Treated Main</span> ·{' '}
             <span className="text-sky-300">Distribution</span> ·{' '}
             <span className="text-rose-400">
@@ -214,9 +304,9 @@ export function Village3DView({
             : '0.0';
         return (
           <>
-            <span className="font-medium text-white">Energy Network:</span>{' '}
+            <span className="font-medium text-white">Electricity &amp; Solar Grid:</span>{' '}
             <span className="text-amber-300">Solar Trunk ({solarShare}% share)</span> ·{' '}
-            <span className="text-emerald-300">Civic Priority Feed</span>
+            <span className="text-emerald-300">11kV Utility Poles &amp; Transformer</span>
           </>
         );
       }
@@ -232,32 +322,59 @@ export function Village3DView({
       default:
         return (
           <>
-            <span className="font-medium text-white">Master Plan View:</span>{' '}
-            <span className="text-slate-300">
-              Click any building, facility, or road to inspect live metrics
-            </span>
+            <span className="font-medium text-white">Master Plan ({assets.length} DB Assets):</span>{' '}
+            <span className="text-emerald-300">Normal</span> ·{' '}
+            <span className="text-amber-300">Warning</span> ·{' '}
+            <span className="text-rose-400">Critical</span> — Click any building to inspect &amp; update
           </>
         );
     }
-  }, [visualizationMode, activeWaterSim.distributionLossPct, snapshot.village, projects.length]);
+  }, [outageSimulated, visualizationMode, activeWaterSim.distributionLossPct, snapshot.village, projects.length, assets.length]);
 
   return (
     <div className="space-y-4">
       {/* Compact Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-cyan-300/90">
-            Interactive 3D Smart Village Digital Twin · React Three Fiber Master Plan
+          <p className="text-xs font-medium text-teal-300/90">
+            Interactive 3D Smart Village Digital Twin · Database-Synchronized React Three Fiber Master Plan
           </p>
           <h1 className="mt-0.5 font-display text-2xl font-semibold text-white">
-            3D Digital Village — {snapshot.village.name}
+            3D Digital Twin — {snapshot.village.name}
           </h1>
         </div>
         <p className="text-xs text-slate-400">
           {navigationMode === 'walkthrough'
             ? 'WASD / Arrows Move · Drag Mouse to Look · Esc Exit Walkthrough'
-            : 'Left-drag Rotate · Right-drag Pan · Scroll Zoom · Click Structure to Inspect'}
+            : 'Left-drag Rotate · Right-drag Pan · Scroll Zoom · Click Any Building to Inspect'}
         </p>
+      </div>
+
+      {/* Infrastructure Category Filter Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <span className="inline-flex items-center gap-1 text-xs text-slate-400 pr-1 shrink-0">
+          <Filter className="h-3.5 w-3.5 text-teal-400" /> Filter:
+        </span>
+        {CATEGORY_FILTERS.map((cat) => {
+          const active = activeCategoryFilter === cat.id;
+          const count =
+            cat.id === 'all' ? assets.length : assets.filter((a) => a.category === cat.id).length;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              data-testid={`filter-cat-${cat.id}`}
+              onClick={() => setActiveCategoryFilter(cat.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
+                active
+                  ? 'bg-teal-500/20 border-teal-400/60 text-teal-200'
+                  : 'bg-[#0E1A2E] border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {cat.label} <span className="font-mono text-[10px] opacity-75">({count})</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Full-Bleed Unobstructed 3D Viewport */}
@@ -266,8 +383,9 @@ export function Village3DView({
         data-visualization-mode={visualizationMode}
         data-navigation-mode={navigationMode}
         data-lighting-mode={lightingMode}
+        data-category-filter={activeCategoryFilter}
         data-selected-asset={selectedAsset?.code ?? 'none'}
-        className="relative h-[660px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#D4E4F2]"
+        className="relative h-[640px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#D4E4F2]"
       >
         {/* Dedicated Isolated R3F Canvas Layer */}
         <div className="h-full w-full">
@@ -279,6 +397,8 @@ export function Village3DView({
             navigationMode={navigationMode}
             selectedAssetCode={selectedAssetCode}
             hoveredAssetCode={hoveredAssetCode}
+            activeCategoryFilter={activeCategoryFilter}
+            outageSimulated={outageSimulated}
             waterLevelPct={waterLevelPct}
             cameraRequest={cameraRequest}
             onSelectAssetCode={handleSelectAssetCode}
@@ -287,7 +407,6 @@ export function Village3DView({
           />
         </div>
 
-        {/* WebGL Fallback Banner */}
         {webglError && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B1526] p-6 text-center">
             <AlertTriangle className="h-8 w-8 text-amber-400 mb-3" />
@@ -296,29 +415,43 @@ export function Village3DView({
         )}
 
         {/* Top-Left Compact Mode Legend (No backdrop-blur over WebGL) */}
-        <div className="pointer-events-none absolute top-4 left-4 z-10 max-w-[calc(100%-22rem)] rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3.5 py-2 text-xs text-slate-300 shadow-lg">
+        <div className="pointer-events-none absolute top-4 left-4 z-10 max-w-[calc(100%-26rem)] rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3.5 py-2 text-xs text-slate-300 shadow-lg">
           {modeLegendText}
         </div>
 
-        {/* Top-Right Compact Navigation & Atmosphere Controls (No backdrop-blur) */}
+        {/* Top-Right Compact Navigation, Outage & Atmosphere Controls */}
         <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="btn-3d-outage-toggle"
+            onClick={() => onToggleOutage(!outageSimulated)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium shadow-lg transition-colors whitespace-nowrap ${
+              outageSimulated
+                ? 'bg-rose-500 border-rose-300 text-white font-semibold'
+                : 'bg-[#0A1324]/92 border-slate-700/80 text-slate-200 hover:border-rose-400/70 hover:text-white'
+            }`}
+          >
+            <PowerOff className="h-3.5 w-3.5" />
+            {outageSimulated ? 'Restore Grid' : 'Test Outage'}
+          </button>
+
           <button
             type="button"
             data-testid="btn-walkthrough-toggle"
             onClick={handleToggleWalkthrough}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium shadow-lg transition-colors whitespace-nowrap ${
               navigationMode === 'walkthrough'
-                ? 'bg-cyan-500 border-cyan-300 text-slate-950 font-semibold'
-                : 'bg-[#0A1324]/92 border-slate-700/80 text-slate-200 hover:border-cyan-400/70 hover:text-white'
+                ? 'bg-teal-500 border-teal-300 text-slate-950 font-semibold'
+                : 'bg-[#0A1324]/92 border-slate-700/80 text-slate-200 hover:border-teal-400/70 hover:text-white'
             }`}
           >
             {navigationMode === 'walkthrough' ? (
               <>
-                <Compass className="h-3.5 w-3.5" /> Exit Walkthrough
+                <Compass className="h-3.5 w-3.5" /> Exit Walk
               </>
             ) : (
               <>
-                <Footprints className="h-3.5 w-3.5 text-cyan-300" /> Walkthrough
+                <Footprints className="h-3.5 w-3.5 text-teal-300" /> Walkthrough
               </>
             )}
           </button>
@@ -327,7 +460,7 @@ export function Village3DView({
             type="button"
             data-testid="btn-lighting-toggle"
             onClick={() => setLightingMode((m) => (m === 'day' ? 'dusk' : 'day'))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-2.5 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
           >
             {lightingMode === 'day' ? (
               <>
@@ -344,9 +477,9 @@ export function Village3DView({
             type="button"
             data-testid="btn-reset-camera"
             onClick={handleResetCamera}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-2.5 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Camera
+            <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
         </div>
 
@@ -354,23 +487,24 @@ export function Village3DView({
         {navigationMode === 'walkthrough' && (
           <div
             data-testid="walkthrough-hud-banner"
-            className="pointer-events-none absolute top-16 left-4 z-10 rounded-lg bg-[#0A1324]/92 border border-cyan-500/40 px-3.5 py-2 text-xs text-slate-200 shadow-lg"
+            className="pointer-events-none absolute top-16 left-4 z-10 rounded-lg bg-[#0A1324]/92 border border-teal-500/40 px-3.5 py-2 text-xs text-slate-200 shadow-lg"
           >
-            <span className="font-semibold text-cyan-300">Street-Level Exploration</span> · Use{' '}
-            <span className="font-mono text-white">W A S D</span> or Arrow keys to walk along the
-            village roads · Drag mouse to look around
+            <span className="font-semibold text-teal-300">Street-Level Exploration</span> · Use{' '}
+            <span className="font-mono text-white">W A S D</span> or Arrow keys to walk · Drag mouse to look
           </div>
         )}
 
-        {/* On-Click Infrastructure Asset Inspector Card (Never visible unless clicked) */}
+        {/* On-Click Database-Connected Building Inspector Card */}
         {selectedAsset && (
           <div
             data-testid="asset-inspector-card"
-            className="absolute top-16 left-4 z-10 w-[340px] max-w-[calc(100%-2rem)] rounded-xl bg-[#0A1324]/95 border border-slate-700/90 p-4 shadow-2xl"
+            className="absolute top-16 left-4 z-10 w-[355px] max-w-[calc(100%-2rem)] max-h-[calc(100%-9rem)] overflow-y-auto rounded-xl bg-[#0A1324]/95 border border-slate-700/90 p-4 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-300">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono text-teal-300">
+                  <span>DB #{selectedAsset.id}</span>
+                  <span aria-hidden="true">·</span>
                   <span>{selectedAsset.code}</span>
                   <span aria-hidden="true">·</span>
                   <span>{selectedAsset.category.toUpperCase()}</span>
@@ -415,7 +549,7 @@ export function Village3DView({
             </div>
 
             {/* Live Connected Domain Metrics */}
-            <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs border-b border-slate-800 pb-3">
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs border-b border-slate-800 pb-3">
               {selectedMetrics.map((metric) => (
                 <div key={metric.label} className="rounded-md bg-slate-900/60 px-2.5 py-2">
                   <p className="text-[11px] text-slate-400">{metric.label}</p>
@@ -428,7 +562,7 @@ export function Village3DView({
                           : metric.tone === 'good'
                             ? 'text-emerald-300'
                             : metric.tone === 'accent'
-                              ? 'text-cyan-300'
+                              ? 'text-teal-300'
                               : 'text-slate-100'
                     }`}
                   >
@@ -438,27 +572,72 @@ export function Village3DView({
               ))}
             </div>
 
+            {/* Quick Live SQLite Status Sync Control */}
+            <div className="mt-3 rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 space-y-2">
+              <p className="text-[11px] font-medium text-slate-300">
+                Quick Live DB Update (Syncs 3D + Alerts + Dashboard)
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  aria-label="Update condition"
+                  value={editCondition}
+                  onChange={(e) => setEditCondition(e.target.value as ConditionLevel)}
+                  className="rounded bg-[#08101E] border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:border-teal-400 focus:outline-none"
+                >
+                  <option value="Optimal">Optimal (Normal)</option>
+                  <option value="Good">Good (Normal)</option>
+                  <option value="Moderate">Moderate (Warning)</option>
+                  <option value="Critical">Critical (Alert)</option>
+                </select>
+                <select
+                  aria-label="Update operational status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as ProjectStatus)}
+                  className="rounded bg-[#08101E] border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:border-teal-400 focus:outline-none"
+                >
+                  <option value="Operational">Operational</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Planned">Planned</option>
+                  <option value="Maintenance Required">Maintenance Req.</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  data-testid="btn-3d-quick-save"
+                  disabled={savingQuickEdit}
+                  onClick={handleSaveQuickStatus}
+                  className="inline-flex items-center gap-1 rounded bg-teal-500 hover:bg-teal-400 px-2.5 py-1 text-xs font-semibold text-slate-950 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" /> {savingQuickEdit ? 'Syncing...' : 'Save to DB'}
+                </button>
+                {quickSavedMsg && (
+                  <span className="text-[11px] text-emerald-300">{quickSavedMsg}</span>
+                )}
+              </div>
+            </div>
+
             <p className="mt-2.5 text-xs text-slate-300 leading-relaxed">
               {selectedAsset.notes || 'Operational inspection logged.'}
             </p>
 
             <div className="mt-3 flex items-center justify-between text-[11px]">
               <span className="text-slate-400 font-mono">
-                Demo Data · {selectedAsset.latitude.toFixed(4)}°N, {selectedAsset.longitude.toFixed(4)}°E
+                {selectedAsset.latitude.toFixed(4)}°N, {selectedAsset.longitude.toFixed(4)}°E
               </span>
               <button
                 type="button"
                 onClick={onEditInRegistry}
-                className="font-medium text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
+                className="font-medium text-teal-300 hover:text-teal-200 whitespace-nowrap"
               >
-                Edit in Registry
+                Full Registry
               </button>
             </div>
           </div>
         )}
 
-        {/* Unified Collapsible Bottom Control Dock (Zero Center Occlusion) */}
-        <div className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 w-[min(1020px,calc(100%-2rem))] flex flex-col items-center">
+        {/* Unified Collapsible Bottom Control Dock */}
+        <div className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 w-[min(1060px,calc(100%-2rem))] flex flex-col items-center">
           <button
             type="button"
             onClick={() => setDockOpen((v) => !v)}
@@ -477,7 +656,7 @@ export function Village3DView({
 
           {dockOpen && (
             <div className="w-full rounded-xl bg-[#0A1324]/95 border border-slate-700/85 px-3 py-2.5 shadow-2xl space-y-2">
-              {/* Row 1: 5 Digital Twin Visualization Modes */}
+              {/* Row 1: 5 Digital Twin Visualization Modes + Asset Selector */}
               <div className="flex items-center justify-between gap-2 overflow-x-auto">
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="hidden sm:inline text-[11px] font-medium uppercase tracking-wider text-slate-400 pr-1">
@@ -495,7 +674,7 @@ export function Village3DView({
                         onClick={() => setVisualizationMode(opt.id)}
                         className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                           active
-                            ? 'bg-cyan-500 text-slate-950 font-semibold'
+                            ? 'bg-teal-500 text-slate-950 font-semibold'
                             : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
                         }`}
                       >
@@ -507,7 +686,6 @@ export function Village3DView({
                   })}
                 </div>
 
-                {/* Full Asset Dropdown Picker */}
                 <select
                   aria-label="Inspect village asset"
                   value={selectedAssetCode ?? ''}
@@ -519,12 +697,16 @@ export function Village3DView({
                       setSelectedAssetCode(null);
                     }
                   }}
-                  className="rounded-md bg-[#08101E] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 max-w-[190px] focus:border-cyan-400 focus:outline-none shrink-0"
+                  className="rounded-md bg-[#08101E] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 max-w-[210px] focus:border-teal-400 focus:outline-none shrink-0"
                 >
-                  <option value="">All Assets ({assets.length})...</option>
-                  {assets.map((a) => (
+                  <option value="">
+                    {activeCategoryFilter === 'all'
+                      ? `All DB Assets (${assets.length})...`
+                      : `Filtered (${filteredAssets.length})...`}
+                  </option>
+                  {filteredAssets.map((a) => (
                     <option key={a.id} value={a.code}>
-                      {a.code} — {a.name}
+                      #{a.id} {a.code} — {a.name}
                     </option>
                   ))}
                 </select>
@@ -544,9 +726,9 @@ export function Village3DView({
                         type="button"
                         data-testid={`focus-btn-${lm.code}`}
                         onClick={() => handleSelectAssetCode(lm.code)}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        className={`rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                           isSelected
-                            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
+                            ? 'bg-teal-500/20 text-teal-200 border border-teal-400/50'
                             : 'bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white'
                         }`}
                       >
@@ -557,7 +739,7 @@ export function Village3DView({
                 </div>
 
                 <span className="hidden lg:inline text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
-                  {snapshot.village.totalHouseholds.toLocaleString()} Households · {waterLevelPct}% Water Avail.
+                  {snapshot.village.totalHouseholds.toLocaleString()} Homes · {waterLevelPct}% Water
                 </span>
               </div>
             </div>

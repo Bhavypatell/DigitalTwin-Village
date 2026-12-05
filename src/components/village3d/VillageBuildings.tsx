@@ -15,6 +15,7 @@ interface VillageBuildingsProps {
   textures: VillageTextureSet;
   lightingMode: 'day' | 'dusk';
   waterLevelPct: number;
+  outageSimulated: boolean;
   onSelectAssetCode: (code: string) => void;
   onHoverAssetCode: (code: string | null) => void;
 }
@@ -69,12 +70,14 @@ function VillageHouse({
   spec,
   textures,
   lightingMode,
+  outageSimulated,
   onSelect,
   onHover,
 }: {
   spec: HousePlotSpec;
   textures: VillageTextureSet;
   lightingMode: 'day' | 'dusk';
+  outageSimulated: boolean;
   onSelect: () => void;
   onHover: (h: boolean) => void;
 }) {
@@ -84,9 +87,11 @@ function VillageHouse({
     ? textures.slateRoof
     : textures.terracottaRoof;
   const wallH = spec.height - 1.25;
-  const winColor = isDusk ? '#FDE68A' : '#5E85A8';
-  const winEmissive = isDusk ? '#F59E0B' : '#1E3A5F';
-  const winIntensity = isDusk ? 0.95 : 0.14;
+  // Houses with rooftop solar stay lit during simulated grid outage; grid-only houses go dark at dusk!
+  const litInDusk = isDusk && (!outageSimulated || spec.hasSolarRoof);
+  const winColor = litInDusk ? '#FDE68A' : isDusk ? '#263344' : '#5E85A8';
+  const winEmissive = litInDusk ? '#F59E0B' : '#1E3A5F';
+  const winIntensity = litInDusk ? 0.95 : 0.1;
 
   return (
     <group
@@ -1047,7 +1052,221 @@ function CommunitySolarPlant({
   );
 }
 
-/** Modular pavilion for any custom user-added Infrastructure assets created via CRUD */
+/** 11kV Distribution Transformer Substation (ELC-01) with porcelain HV bushings & live status beacon */
+function TransformerSubstation({
+  textures,
+  outageSimulated,
+  onSelect,
+  onHover,
+}: {
+  textures: VillageTextureSet;
+  outageSimulated: boolean;
+  onSelect: () => void;
+  onHover: (h: boolean) => void;
+}) {
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'ELC-01')!;
+  const statusColor = outageSimulated ? '#EF4444' : '#F59E0B';
+
+  return (
+    <group
+      position={[anchor.x, 0, anchor.z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      <ContactShadowPad width={9.4} depth={8.0} texture={textures.contactShadow} />
+      {/* Reinforced Concrete Substation Pad */}
+      <mesh position={[0, 0.08, 0]} receiveShadow>
+        <boxGeometry args={[8.8, 0.16, 7.4]} />
+        <meshStandardMaterial color="#C6C4BC" roughness={0.86} />
+      </mesh>
+      {/* Twin 250kVA Finned Oil-Cooled Transformer Tanks */}
+      {[-1.8, 1.4].map((tx, i) => (
+        <group key={i} position={[tx, 0.16, -0.5]}>
+          <mesh position={[0, 1.35, 0]} castShadow receiveShadow>
+            <boxGeometry args={[2.1, 2.5, 1.8]} />
+            <meshStandardMaterial color="#475569" roughness={0.42} metalness={0.62} />
+          </mesh>
+          {/* Cooling radiator fins */}
+          {[-0.65, 0, 0.65].map((fz, fi) => (
+            <mesh key={fi} position={[0, 1.35, fz]} castShadow>
+              <boxGeometry args={[2.38, 1.9, 0.14]} />
+              <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.68} />
+            </mesh>
+          ))}
+          {/* Top conservator drum */}
+          <mesh position={[0, 2.9, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.34, 0.34, 1.65, 12]} />
+            <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.65} />
+          </mesh>
+          {/* 3 Porcelain HV Bushings */}
+          {[-0.55, 0, 0.55].map((bx, bi) => (
+            <mesh key={bi} position={[bx, 3.05, 0.55]} castShadow>
+              <cylinderGeometry args={[0.09, 0.14, 0.95, 10]} />
+              <meshStandardMaterial color="#9A3412" roughness={0.35} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Switchgear Control & Metering Cabinet */}
+      <mesh position={[0, 1.2, 2.15]} castShadow receiveShadow>
+        <boxGeometry args={[3.4, 2.1, 1.2]} />
+        <meshStandardMaterial color="#E2E8F0" roughness={0.58} metalness={0.22} />
+      </mesh>
+      {/* Live Grid / Outage Telemetry Beacon */}
+      <mesh position={[0, 2.65, 2.15]}>
+        <sphereGeometry args={[0.32, 14, 12]} />
+        <meshStandardMaterial
+          color={statusColor}
+          emissive={statusColor}
+          emissiveIntensity={outageSimulated ? 1.5 : 0.65}
+          roughness={0.25}
+        />
+      </mesh>
+      {/* Perimeter Steel Fence Posts */}
+      {[
+        [-4.2, -3.5],
+        [4.2, -3.5],
+        [-4.2, 3.5],
+        [4.2, 3.5],
+      ].map(([fx, fz], idx) => (
+        <mesh key={idx} position={[fx, 0.95, fz]} castShadow>
+          <cylinderGeometry args={[0.07, 0.07, 1.8, 6]} />
+          <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.75} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Solid Waste Segregation & Composting Center (WST-01) */
+function WasteCompostingCenter({
+  textures,
+  onSelect,
+  onHover,
+}: {
+  textures: VillageTextureSet;
+  onSelect: () => void;
+  onHover: (h: boolean) => void;
+}) {
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'WST-01')!;
+  return (
+    <group
+      position={[anchor.x, 0, anchor.z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      <ContactShadowPad width={11.4} depth={9.0} texture={textures.contactShadow} />
+      {/* Paved Sorting Compound */}
+      <mesh position={[0, 0.08, 0]} receiveShadow>
+        <boxGeometry args={[10.8, 0.16, 8.4]} />
+        <meshStandardMaterial color="#CBC6BC" roughness={0.86} />
+      </mesh>
+      {/* Open-Truss Material Recovery Facility (MRF) Pavilion */}
+      <group position={[-1.8, 0.16, -0.5]}>
+        {[-2.8, 2.8].map((px, i) =>
+          [-2.2, 2.2].map((pz, j) => (
+            <mesh key={`${i}-${j}`} position={[px, 1.8, pz]} castShadow>
+              <cylinderGeometry args={[0.1, 0.12, 3.6, 8]} />
+              <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.65} />
+            </mesh>
+          )),
+        )}
+        <mesh position={[0, 3.72, 0]} rotation={[0.08, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[6.4, 0.16, 5.2]} />
+          <meshStandardMaterial color="#0F766E" roughness={0.55} metalness={0.25} />
+        </mesh>
+        {/* 3 Color-Coded Segregation Bays: Wet Organic (Green), Dry Recyclable (Blue), Residual (Amber) */}
+        {[
+          { x: -1.8, color: '#16A34A' },
+          { x: 0, color: '#0284C7' },
+          { x: 1.8, color: '#D97706' },
+        ].map((bay, idx) => (
+          <mesh key={idx} position={[bay.x, 0.65, 0]} castShadow>
+            <boxGeometry args={[1.45, 1.3, 2.6]} />
+            <meshStandardMaterial color={bay.color} roughness={0.62} />
+          </mesh>
+        ))}
+      </group>
+      {/* Twin Brick NADEP Organic Composting Beds */}
+      {[-1.6, 1.6].map((bz, idx) => (
+        <group key={idx} position={[3.3, 0.16, bz]}>
+          <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+            <boxGeometry args={[2.8, 0.9, 2.2]} />
+            <meshStandardMaterial color="#B45A3C" roughness={0.84} />
+          </mesh>
+          <mesh position={[0, 0.92, 0]}>
+            <boxGeometry args={[2.3, 0.12, 1.75]} />
+            <meshStandardMaterial color="#5C4430" roughness={0.95} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Stormwater Drainage Retention & Culvert Basin (DRN-01) */
+function StormwaterDrainageBasin({
+  textures,
+  onSelect,
+  onHover,
+}: {
+  textures: VillageTextureSet;
+  onSelect: () => void;
+  onHover: (h: boolean) => void;
+}) {
+  const anchor = LANDMARK_ANCHORS.find((a) => a.assetCode === 'DRN-01')!;
+  return (
+    <group
+      position={[anchor.x, 0, anchor.z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      <ContactShadowPad width={8.8} depth={6.8} texture={textures.contactShadow} />
+      {/* Concrete Retention Basin Walls */}
+      <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[8.2, 0.7, 6.2]} />
+        <meshStandardMaterial color="#AEB5BC" roughness={0.85} />
+      </mesh>
+      {/* Stormwater Surface */}
+      <mesh position={[0, 0.72, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[7.0, 5.0]} />
+        <meshStandardMaterial map={textures.waterSurface} color="#2F7DA3" roughness={0.2} metalness={0.14} />
+      </mesh>
+      {/* Culvert Headwall & Steel Trash-Rack Gate */}
+      <mesh position={[3.8, 1.15, 0]} castShadow>
+        <boxGeometry args={[0.75, 1.9, 3.2]} />
+        <meshStandardMaterial color="#CBD2D9" roughness={0.8} />
+      </mesh>
+      <mesh position={[3.35, 0.85, 0]}>
+        <boxGeometry args={[0.14, 1.1, 2.2]} />
+        <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.75} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Category-styled architectural building for any custom user-added Infrastructure assets created via CRUD */
 function CustomAssetPavilion({
   asset,
   index,
@@ -1062,6 +1281,18 @@ function CustomAssetPavilion({
   onHover: (h: boolean) => void;
 }) {
   const anchor = resolveAssetAnchor(asset, index);
+  const roofAccent =
+    asset.category === 'water'
+      ? '#0284C7'
+      : asset.category === 'energy'
+        ? '#D97706'
+        : asset.category === 'healthcare'
+          ? '#DC2626'
+          : asset.category === 'education'
+            ? '#B45A3C'
+            : asset.category === 'waste'
+              ? '#15803D'
+              : '#0F766E';
   return (
     <group
       position={[anchor.x, 0, anchor.z]}
@@ -1085,9 +1316,19 @@ function CustomAssetPavilion({
         <meshStandardMaterial color="#ECE6DA" roughness={0.78} />
       </mesh>
       <mesh position={[0, 3.85, 0]} castShadow>
-        <boxGeometry args={[5.9, 0.32, 5.7]} />
-        <meshStandardMaterial color="#0284C7" roughness={0.55} />
+        <boxGeometry args={[5.9, 0.36, 5.7]} />
+        <meshStandardMaterial color={roofAccent} roughness={0.55} />
       </mesh>
+      <mesh position={[0, 1.5, 2.64]}>
+        <boxGeometry args={[1.1, 2.0, 0.08]} />
+        <meshStandardMaterial color="#6A4830" roughness={0.72} />
+      </mesh>
+      {[-1.7, 1.7].map((wx, idx) => (
+        <mesh key={idx} position={[wx, 2.1, 2.64]}>
+          <boxGeometry args={[1.15, 1.0, 0.08]} />
+          <meshStandardMaterial color="#5A89AD" roughness={0.24} metalness={0.35} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -1097,6 +1338,7 @@ export function VillageBuildings({
   textures,
   lightingMode,
   waterLevelPct,
+  outageSimulated,
   onSelectAssetCode,
   onHoverAssetCode,
 }: VillageBuildingsProps) {
@@ -1116,6 +1358,7 @@ export function VillageBuildings({
             spec={plot}
             textures={textures}
             lightingMode={lightingMode}
+            outageSimulated={outageSimulated}
             onSelect={() => onSelectAssetCode('HSG-01')}
             onHover={(h) => onHoverAssetCode(h ? 'HSG-01' : null)}
           />
@@ -1144,7 +1387,7 @@ export function VillageBuildings({
         onHover={(h) => onHoverAssetCode(h ? 'CIV-01' : null)}
       />
 
-      {/* Water & Energy Utility Facilities */}
+      {/* Water, Energy, Drainage & Waste Utility Facilities */}
       <ElevatedWaterTower
         textures={textures}
         waterLevelPct={waterLevelPct}
@@ -1162,6 +1405,25 @@ export function VillageBuildings({
         textures={textures}
         onSelect={() => onSelectAssetCode('ENG-01')}
         onHover={(h) => onHoverAssetCode(h ? 'ENG-01' : null)}
+      />
+
+      <TransformerSubstation
+        textures={textures}
+        outageSimulated={outageSimulated}
+        onSelect={() => onSelectAssetCode('ELC-01')}
+        onHover={(h) => onHoverAssetCode(h ? 'ELC-01' : null)}
+      />
+
+      <WasteCompostingCenter
+        textures={textures}
+        onSelect={() => onSelectAssetCode('WST-01')}
+        onHover={(h) => onHoverAssetCode(h ? 'WST-01' : null)}
+      />
+
+      <StormwaterDrainageBasin
+        textures={textures}
+        onSelect={() => onSelectAssetCode('DRN-01')}
+        onHover={(h) => onHoverAssetCode(h ? 'DRN-01' : null)}
       />
 
       {/* Any Custom Assets Added via Infrastructure CRUD */}

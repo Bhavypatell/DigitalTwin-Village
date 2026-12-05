@@ -17,13 +17,14 @@ const CATEGORY_COLORS: Record<string, string> = {
   housing: '#94a3b8',
   agriculture: '#4ade80',
   civic: '#22d3ee',
+  waste: '#10b981',
 };
 
 const CONDITION_HEX: Record<string, string> = {
-  Optimal: '#14b8a6',
-  Good: '#06b6d4',
+  Optimal: '#10b981',
+  Good: '#14b8a6',
   Moderate: '#f59e0b',
-  Critical: '#ef4444',
+  Critical: '#f43f5e',
 };
 
 function buildSafePopupElement(
@@ -31,13 +32,13 @@ function buildSafePopupElement(
   onInspect: (id: number) => void,
 ): HTMLDivElement {
   const wrapper = document.createElement('div');
-  wrapper.style.minWidth = '200px';
+  wrapper.style.minWidth = '210px';
   wrapper.style.fontFamily = 'DM Sans, sans-serif';
 
   const kicker = document.createElement('div');
-  kicker.textContent = `${asset.code} · ${asset.category.toUpperCase()}`;
+  kicker.textContent = `DB #${asset.id} · ${asset.code} · ${asset.category.toUpperCase()}`;
   kicker.style.fontSize = '11px';
-  kicker.style.color = '#38bdf8';
+  kicker.style.color = '#2dd4bf';
   kicker.style.fontFamily = 'IBM Plex Mono, monospace';
 
   const title = document.createElement('div');
@@ -72,9 +73,9 @@ function buildSafePopupElement(
   btn.style.marginTop = '8px';
   btn.style.padding = '5px 10px';
   btn.style.borderRadius = '6px';
-  btn.style.border = '1px solid rgba(34,211,238,0.45)';
-  btn.style.background = 'rgba(6,182,212,0.16)';
-  btn.style.color = '#67e8f9';
+  btn.style.border = '1px solid rgba(45,212,191,0.5)';
+  btn.style.background = 'rgba(20,184,166,0.18)';
+  btn.style.color = '#5eead4';
   btn.style.fontSize = '12px';
   btn.style.cursor = 'pointer';
   btn.addEventListener('click', () => onInspect(asset.id));
@@ -84,7 +85,7 @@ function buildSafePopupElement(
 }
 
 export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
-  const { village, infrastructure, waterResources } = snapshot;
+  const { village, infrastructure, waterResources, households } = snapshot;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -97,6 +98,9 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     categoryFilter === 'all'
       ? infrastructure
       : infrastructure.filter((a) => a.category === categoryFilter);
+
+  const selectedAsset =
+    infrastructure.find((a) => a.id === selectedId) ?? visibleAssets[0] ?? null;
 
   useEffect(() => {
     const el = mapContainerRef.current;
@@ -116,26 +120,26 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     // Simulated village boundary polygon
     L.polygon(
       [
-        [village.latitude + 0.0032, village.longitude - 0.0038],
-        [village.latitude + 0.0034, village.longitude + 0.0042],
-        [village.latitude - 0.0031, village.longitude + 0.0041],
-        [village.latitude - 0.0030, village.longitude - 0.0039],
+        [village.latitude + 0.0033, village.longitude - 0.0039],
+        [village.latitude + 0.0035, village.longitude + 0.0043],
+        [village.latitude - 0.0032, village.longitude + 0.0042],
+        [village.latitude - 0.0031, village.longitude - 0.0040],
       ],
       {
-        color: '#22d3ee',
+        color: '#14b8a6',
         weight: 2,
         dashArray: '6 6',
-        fillColor: '#06b6d4',
+        fillColor: '#0d9488',
         fillOpacity: 0.07,
       },
     ).addTo(map);
 
-    // Main village road corridor polyline
+    // Main village road corridor polylines
     L.polyline(
       [
-        [village.latitude - 0.0028, village.longitude - 0.0002],
+        [village.latitude - 0.0029, village.longitude - 0.0002],
         [village.latitude, village.longitude - 0.0001],
-        [village.latitude + 0.0028, village.longitude + 0.0002],
+        [village.latitude + 0.0029, village.longitude + 0.0002],
       ],
       {
         color: '#f59e0b',
@@ -146,9 +150,9 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
 
     L.polyline(
       [
-        [village.latitude + 0.0002, village.longitude - 0.0035],
+        [village.latitude + 0.0002, village.longitude - 0.0036],
         [village.latitude, village.longitude],
-        [village.latitude + 0.0004, village.longitude + 0.0037],
+        [village.latitude + 0.0004, village.longitude + 0.0038],
       ],
       {
         color: '#f59e0b',
@@ -178,10 +182,10 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
     for (const asset of visibleAssets) {
       const marker = L.circleMarker([asset.latitude, asset.longitude], {
         radius: asset.condition === 'Critical' ? 10 : 8,
-        color: CONDITION_HEX[asset.condition] ?? '#22d3ee',
+        color: CONDITION_HEX[asset.condition] ?? '#14b8a6',
         weight: 2.5,
-        fillColor: CATEGORY_COLORS[asset.category] ?? '#06b6d4',
-        fillOpacity: 0.88,
+        fillColor: CATEGORY_COLORS[asset.category] ?? '#14b8a6',
+        fillOpacity: 0.9,
       });
 
       marker.bindPopup(() => buildSafePopupElement(asset, onInspectIn3D));
@@ -190,7 +194,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       markerMapRef.current.set(asset.id, marker);
     }
 
-    // Water source markers when showing All or Water
+    // Water source markers
     if (categoryFilter === 'all' || categoryFilter === 'water') {
       for (const wr of waterResources) {
         const wMarker = L.circleMarker([wr.latitude + 0.00025, wr.longitude - 0.00025], {
@@ -214,7 +218,42 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
         wMarker.addTo(group);
       }
     }
-  }, [visibleAssets, waterResources, categoryFilter, onInspectIn3D]);
+
+    // Ward household cluster markers
+    if (categoryFilter === 'all' || categoryFilter === 'housing') {
+      households.forEach((ward, idx) => {
+        const offsets: Array<[number, number]> = [
+          [-0.0014, -0.0021],
+          [0.0015, -0.0018],
+          [0.0014, 0.0021],
+          [-0.0016, 0.0019],
+        ];
+        const [dLat, dLng] = offsets[idx % offsets.length];
+        const hMarker = L.circleMarker([village.latitude + dLat, village.longitude + dLng], {
+          radius: 7,
+          color: '#cbd5e1',
+          weight: 1.8,
+          fillColor: '#64748b',
+          fillOpacity: 0.72,
+        });
+        const div = document.createElement('div');
+        const h = document.createElement('div');
+        h.textContent = `${ward.wardName} (Residential Cluster)`;
+        h.style.fontWeight = '600';
+        h.style.color = '#ffffff';
+        const estPop = Math.round(ward.householdCount * ward.avgMembers);
+        const pipedPct = Math.round((ward.pipedWaterConnected / Math.max(1, ward.householdCount)) * 100);
+        const solarPct = Math.round((ward.solarRooftopCount / Math.max(1, ward.householdCount)) * 100);
+        const p = document.createElement('div');
+        p.textContent = `${ward.householdCount} households · ~${estPop} residents · ${pipedPct}% piped water · ${solarPct}% solar roofs`;
+        p.style.fontSize = '12px';
+        p.style.color = '#cbd5e1';
+        div.append(h, p);
+        hMarker.bindPopup(div);
+        hMarker.addTo(group);
+      });
+    }
+  }, [visibleAssets, waterResources, households, village.latitude, village.longitude, categoryFilter, onInspectIn3D]);
 
   const handleFocusAsset = (asset: InfrastructureAsset) => {
     setSelectedId(asset.id);
@@ -230,11 +269,13 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
 
   const filterButtons: Array<{ id: 'all' | AssetCategory; label: string }> = [
     { id: 'all', label: 'All Layers' },
-    { id: 'water', label: 'Water' },
+    { id: 'water', label: 'Water & Drainage' },
+    { id: 'energy', label: 'Electricity' },
     { id: 'education', label: 'Schools' },
     { id: 'healthcare', label: 'Hospital' },
-    { id: 'energy', label: 'Energy' },
+    { id: 'housing', label: 'Housing' },
     { id: 'roads', label: 'Roads' },
+    { id: 'waste', label: 'Waste' },
     { id: 'civic', label: 'Civic' },
   ];
 
@@ -243,16 +284,16 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       <section className="flex flex-col gap-4 border-b border-slate-800/80 pb-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p className="text-xs font-medium text-amber-300/90">
+            <p className="text-xs font-medium text-teal-300/90">
               OpenStreetMap GIS Layer · Simulated Village Coordinates ({village.latitude.toFixed(4)}°N,{' '}
               {village.longitude.toFixed(4)}°E)
             </p>
             <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-white">
-              Geographic Infrastructure Map
+              GIS Infrastructure & Ward Map
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Inspect water resources, schools, healthcare, roads, and condition overlays across{' '}
-              {village.name}. Coordinates represent simulated demonstration data.
+              Explore village boundary, residential ward clusters, water tanks, transformers,
+              drainage, composting center, and civic buildings synced to SQLite IDs.
             </p>
           </div>
 
@@ -264,7 +305,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                 onClick={() => setCategoryFilter(btn.id)}
                 className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   categoryFilter === btn.id
-                    ? 'bg-cyan-500 text-slate-950 font-semibold'
+                    ? 'bg-teal-500 text-slate-950 font-semibold'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -276,18 +317,48 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-[#0B1526]">
-          <div
-            ref={mapContainerRef}
-            data-testid="leaflet-map-container"
-            className="h-[560px] w-full"
-          />
+        <div className="xl:col-span-8 space-y-4">
+          <div className="rounded-xl overflow-hidden border border-slate-800 bg-[#0B1526]">
+            <div
+              ref={mapContainerRef}
+              data-testid="leaflet-map-container"
+              className="h-[520px] w-full"
+            />
+          </div>
+
+          {selectedAsset && (
+            <div className="rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                <p className="font-mono text-xs text-teal-300">
+                  DB #{selectedAsset.id} · {selectedAsset.code} · {selectedAsset.category.toUpperCase()}
+                </p>
+                <h2 className="font-display text-base font-semibold text-white truncate">
+                  {selectedAsset.name}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Condition:{' '}
+                  <span style={{ color: CONDITION_HEX[selectedAsset.condition] ?? '#cbd5e1' }}>
+                    {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
+                  </span>{' '}
+                  · Status: {selectedAsset.status} · {selectedAsset.capacityLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onInspectIn3D(selectedAsset.id)}
+                className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Box className="h-4 w-4" />
+                Inspect in 3D Digital Twin
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="xl:col-span-4 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col h-[560px]">
+        <div className="xl:col-span-4 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-5 flex flex-col h-[628px]">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-              <Layers className="h-4 w-4 text-cyan-400" />
+              <Layers className="h-4 w-4 text-teal-400" />
               Mapped Assets ({visibleAssets.length})
             </h2>
             <span className="text-[11px] text-slate-400">Click to locate</span>
@@ -306,13 +377,13 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                     >
                       <p
                         className={`text-sm font-medium truncate ${
-                          active ? 'text-cyan-300' : 'text-white group-hover:text-cyan-200'
+                          active ? 'text-teal-300' : 'text-white group-hover:text-teal-200'
                         }`}
                       >
                         {asset.name}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-400">
-                        <span className="font-mono">{asset.code}</span> ·{' '}
+                        <span className="font-mono">#{asset.id} · {asset.code}</span> ·{' '}
                         <span
                           style={{ color: CONDITION_HEX[asset.condition] ?? '#94a3b8' }}
                         >
@@ -329,7 +400,7 @@ export function GeoMapView({ snapshot, onInspectIn3D }: GeoMapViewProps) {
                       type="button"
                       onClick={() => onInspectIn3D(asset.id)}
                       aria-label={`Inspect ${asset.name} in 3D`}
-                      className="shrink-0 rounded p-1.5 text-cyan-300 hover:bg-slate-800"
+                      className="shrink-0 rounded p-1.5 text-teal-300 hover:bg-slate-800"
                       title="Open in 3D Village"
                     >
                       <Box className="h-4 w-4" />

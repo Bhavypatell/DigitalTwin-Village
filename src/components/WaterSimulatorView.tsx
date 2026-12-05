@@ -17,7 +17,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatInr, runWaterSimulation } from '../lib/simulation';
+import {
+  computeHouseholdWaterBreakdown,
+  computeWaterStorageMetrics,
+  formatInr,
+  runWaterSimulation,
+} from '../lib/simulation';
 import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
 
 interface WaterSimulatorViewProps {
@@ -25,6 +30,10 @@ interface WaterSimulatorViewProps {
   simInput: WaterSimulationInput;
   onChangeSimInput: (next: WaterSimulationInput) => void;
   onApplyToBaseline: (input: WaterSimulationInput) => Promise<void>;
+  onUpdateStorage: (payload: {
+    waterStorageCapacityLiters: number;
+    currentWaterStorageLiters: number;
+  }) => Promise<void>;
   onSaveScenario: (payload: {
     name: string;
     description: string;
@@ -39,6 +48,7 @@ export function WaterSimulatorView({
   simInput,
   onChangeSimInput,
   onApplyToBaseline,
+  onUpdateStorage,
   onSaveScenario,
   onDeleteScenario,
 }: WaterSimulatorViewProps) {
@@ -47,10 +57,35 @@ export function WaterSimulatorView({
   const [scenarioCapex, setScenarioCapex] = useState('1850000');
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [storageLiters, setStorageLiters] = useState(snapshot.village.currentWaterStorageLiters);
+  const [savingStorage, setSavingStorage] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const result = runWaterSimulation(simInput, 2026);
+  const storageStats = computeWaterStorageMetrics(
+    { ...snapshot.village, currentWaterStorageLiters: storageLiters },
+    result,
+  );
+  const wardBreakdown = computeHouseholdWaterBreakdown(
+    snapshot.village,
+    snapshot.households,
+    result,
+  );
+
+  const handleSaveStorage = async () => {
+    setSavingStorage(true);
+    setFeedback(null);
+    try {
+      await onUpdateStorage({
+        waterStorageCapacityLiters: snapshot.village.waterStorageCapacityLiters,
+        currentWaterStorageLiters: storageLiters,
+      });
+      setFeedback('Live water tank storage level updated in SQLite & synced to Smart Alerts.');
+    } finally {
+      setSavingStorage(false);
+    }
+  };
 
   const chartData = result.forecasts.map((f) => ({
     label: f.horizonYears === 0 ? `${f.year} (Now)` : `${f.year} (+${f.horizonYears}y)`,
@@ -452,6 +487,182 @@ export function WaterSimulatorView({
               ))}
             </ul>
           </div>
+        </div>
+      </section>
+
+      {/* Water Tank Storage Gauge & Household-Level Ward Water Availability */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="xl:col-span-5 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 flex flex-col justify-between space-y-5">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-white">
+                  Elevated Water Tank Storage (ESR)
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Live reservoir reserve synced to Smart Alerts & 3D Tank telemetry
+                </p>
+              </div>
+              <span
+                className={`font-mono text-sm font-semibold tabular-nums ${
+                  storageStats.storageFillPct < 35
+                    ? 'text-rose-400'
+                    : storageStats.storageFillPct < 55
+                      ? 'text-amber-300'
+                      : 'text-teal-300'
+                }`}
+              >
+                {storageStats.storageFillPct}% Full
+              </span>
+            </div>
+
+            <div className="h-3.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  storageStats.storageFillPct < 35
+                    ? 'bg-rose-500'
+                    : storageStats.storageFillPct < 55
+                      ? 'bg-amber-400'
+                      : 'bg-gradient-to-r from-cyan-500 to-teal-400'
+                }`}
+                style={{ width: `${Math.min(100, storageStats.storageFillPct)}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              <div className="rounded-lg bg-[#08101E] border border-slate-800 p-3">
+                <p className="text-slate-400">Current Level</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-white tabular-nums">
+                  {(storageStats.currentStorageLiters / 1000).toFixed(1)} kL
+                </p>
+              </div>
+              <div className="rounded-lg bg-[#08101E] border border-slate-800 p-3">
+                <p className="text-slate-400">Tank Capacity</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-cyan-300 tabular-nums">
+                  {(storageStats.capacityLiters / 1000).toFixed(0)} kL
+                </p>
+              </div>
+              <div className="rounded-lg bg-[#08101E] border border-slate-800 p-3">
+                <p className="text-slate-400">Reserve Cover</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-teal-300 tabular-nums">
+                  {storageStats.reserveHours} hrs
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1.5">
+                <label htmlFor="sim-tank-level" className="text-slate-300 font-medium">
+                  Simulate Current Tank Storage (Liters)
+                </label>
+                <span className="font-mono text-cyan-300 tabular-nums">
+                  {storageLiters.toLocaleString('en-IN')} L
+                </span>
+              </div>
+              <input
+                id="sim-tank-level"
+                type="range"
+                min={10000}
+                max={storageStats.capacityLiters}
+                step={2500}
+                value={storageLiters}
+                onChange={(e) => setStorageLiters(Number(e.target.value))}
+                className="w-full accent-cyan-400"
+              />
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Avg delivery per household:{' '}
+                <span className="font-mono text-slate-200 tabular-nums">
+                  {storageStats.litersPerHouseholdDay} L/HH/day
+                </span>{' '}
+                {storageStats.isLowStorage
+                  ? '· Low Reserve Alert Active (<50% fill)'
+                  : '· Reserve Within Healthy Operating Margin'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveStorage}
+            disabled={savingStorage}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#111F35] border border-cyan-500/40 px-4 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/15 disabled:opacity-60 transition-colors"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {savingStorage ? 'Syncing Tank Telemetry...' : 'Save Tank Level to SQLite'}
+          </button>
+        </div>
+
+        <div className="xl:col-span-7 rounded-xl bg-[#0E1A2E] border border-slate-800/90 p-6 overflow-x-auto">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-white">
+                Household-Level Water Availability by Ward
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Per-ward piped access, daily household allocation, and localized deficit detection
+              </p>
+            </div>
+            <span className="font-mono text-xs text-slate-400 tabular-nums">
+              {wardBreakdown.length} wards tracked
+            </span>
+          </div>
+
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-slate-800 text-xs text-slate-400">
+                <th className="py-2.5 pr-3 font-medium">Ward / Cluster</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">Households</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">Piped %</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">L / HH / Day</th>
+                <th className="py-2.5 px-2.5 font-medium text-right">Ward Deficit</th>
+                <th className="py-2.5 pl-2.5 font-medium text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70 text-xs">
+              {wardBreakdown.map((w) => {
+                const deficitLpd = Math.max(0, w.estimatedDailyDemandLpd - w.estimatedSupplyLpd);
+                const metPct =
+                  w.estimatedDailyDemandLpd > 0
+                    ? Math.round((w.estimatedSupplyLpd / w.estimatedDailyDemandLpd) * 100)
+                    : 100;
+                return (
+                  <tr key={w.wardName} className="hover:bg-slate-800/35">
+                    <td className="py-3 pr-3">
+                      <p className="font-medium text-white">{w.wardName}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {w.pipedWaterConnected.toLocaleString('en-IN')} piped HH · {metPct}% met
+                      </p>
+                    </td>
+                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-200">
+                      {w.householdCount.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-cyan-300">
+                      {w.pipedCoveragePct}%
+                    </td>
+                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-white">
+                      {w.litersPerHouseholdDay} L
+                    </td>
+                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-rose-300">
+                      {deficitLpd > 0 ? `${(deficitLpd / 1000).toFixed(1)} kL` : '0.0 kL'}
+                    </td>
+                    <td className="py-3 pl-2.5 text-right font-medium">
+                      <span
+                        className={
+                          w.shortageRisk === 'Deficit'
+                            ? 'text-rose-400'
+                            : w.shortageRisk === 'Watch'
+                              ? 'text-amber-300'
+                              : 'text-teal-300'
+                        }
+                      >
+                        {w.shortageRisk}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 

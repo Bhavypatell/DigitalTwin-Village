@@ -8,7 +8,7 @@ import {
   WATER_PIPE_SEGMENTS,
   type DigitalTwinMode,
 } from '../../lib/villageMasterPlan';
-import type { DevelopmentProject, InfrastructureAsset } from '../../lib/types';
+import type { AssetCategory, DevelopmentProject, InfrastructureAsset } from '../../lib/types';
 
 interface DigitalTwinOverlaysProps {
   mode: DigitalTwinMode;
@@ -16,6 +16,8 @@ interface DigitalTwinOverlaysProps {
   projects: DevelopmentProject[];
   selectedAssetCode: string | null;
   hoveredAssetCode: string | null;
+  activeCategoryFilter: 'all' | AssetCategory;
+  outageSimulated: boolean;
   onSelectAssetCode: (code: string) => void;
 }
 
@@ -44,7 +46,6 @@ function SitePerimeterFrame({
   const barH = 0.14;
   return (
     <group position={[x, y, z]}>
-      {/* North & South edges */}
       <mesh position={[0, 0, -hd]}>
         <boxGeometry args={[hw * 2 + thickness, barH, thickness]} />
         <meshStandardMaterial
@@ -67,7 +68,6 @@ function SitePerimeterFrame({
           roughness={0.3}
         />
       </mesh>
-      {/* West & East edges */}
       <mesh position={[-hw, 0, 0]}>
         <boxGeometry args={[thickness, barH, hd * 2]} />
         <meshStandardMaterial
@@ -129,7 +129,6 @@ function NetworkTube({
           metalness={0.2}
         />
       </mesh>
-      {/* Valve / Junction Nodes at Waypoints */}
       {points.map((pt, idx) => (
         <mesh key={idx} position={pt} renderOrder={5}>
           <sphereGeometry args={[radius * 1.48, 12, 10]} />
@@ -151,6 +150,8 @@ export function DigitalTwinOverlays({
   projects,
   selectedAssetCode,
   hoveredAssetCode,
+  activeCategoryFilter,
+  outageSimulated,
   onSelectAssetCode,
 }: DigitalTwinOverlaysProps) {
   const customIndexMap = useMemo(() => {
@@ -176,9 +177,9 @@ export function DigitalTwinOverlays({
             z={anchor.z}
             width={anchor.width}
             depth={anchor.depth}
-            color="#0EA5E9"
+            color="#14B8A6"
             y={0.22}
-            thickness={0.38}
+            thickness={0.4}
             opacity={1}
           />
         );
@@ -200,15 +201,17 @@ export function DigitalTwinOverlays({
         );
       })()}
 
-      {/* MODE 2: INFRASTRUCTURE HEALTH VIEW */}
-      {mode === 'health' && (
-        <group name="overlay-health">
+      {/* Always-on Subtle Normal / Warning / Critical Status Beacons (DB-Synced!) */}
+      {mode === 'normal' && (
+        <group name="normal-status-indicators">
           {assets.map((asset) => {
+            const matchesFilter =
+              activeCategoryFilter === 'all' || asset.category === activeCategoryFilter;
+            if (!matchesFilter) return null;
             const anchor = resolveAssetAnchor(asset, customIndexMap.get(asset.code) ?? 0);
-            const hex = conditionToHex(asset.condition);
-            const isCritical = asset.condition === 'Critical';
-            const beaconBaseY = anchor.height + 1.4;
-            const barHeight = Math.max(1.2, (asset.conditionScore / 100) * 4.5);
+            const isCritical = asset.condition === 'Critical' || (outageSimulated && asset.code === 'ELC-01');
+            const isWarning = !isCritical && (asset.condition === 'Moderate' || asset.status === 'Maintenance Required');
+            const hex = isCritical ? '#EF4444' : isWarning ? '#F59E0B' : '#10B981';
 
             return (
               <group
@@ -218,48 +221,122 @@ export function DigitalTwinOverlays({
                   onSelectAssetCode(asset.code);
                 }}
               >
-                <SitePerimeterFrame
-                  x={anchor.x}
-                  z={anchor.z}
-                  width={anchor.width}
-                  depth={anchor.depth}
-                  color={hex}
-                  y={0.2}
-                  thickness={isCritical ? 0.45 : 0.3}
-                />
-                {/* Vertical Condition Telemetry Beacon */}
-                <group position={[anchor.x, beaconBaseY, anchor.z]}>
-                  {/* Thin tether pin */}
-                  <mesh position={[0, -0.7, 0]}>
-                    <cylinderGeometry args={[0.08, 0.08, 1.4, 8]} />
-                    <meshStandardMaterial color={hex} emissive={hex} emissiveIntensity={0.5} />
-                  </mesh>
-                  {/* Score-scaled condition pillar */}
-                  <mesh position={[0, barHeight / 2, 0]}>
-                    <cylinderGeometry args={[0.55, 0.55, barHeight, 12]} />
+                {/* Category Filter Highlight Ring OR Critical/Warning Alert Ring */}
+                {(activeCategoryFilter !== 'all' || isCritical || isWarning) && (
+                  <SitePerimeterFrame
+                    x={anchor.x}
+                    z={anchor.z}
+                    width={anchor.width}
+                    depth={anchor.depth}
+                    color={hex}
+                    y={0.18}
+                    thickness={isCritical ? 0.36 : 0.24}
+                    opacity={isCritical ? 0.95 : 0.72}
+                  />
+                )}
+                {/* Compact floating operational status gem above Critical & Warning buildings (or filtered category) */}
+                {(isCritical || isWarning || activeCategoryFilter !== 'all') && (
+                  <mesh
+                    position={[anchor.x, anchor.height + 1.35, anchor.z]}
+                    rotation={[0, Math.PI / 4, 0]}
+                  >
+                    <octahedronGeometry args={[isCritical ? 0.85 : 0.55, 0]} />
                     <meshStandardMaterial
                       color={hex}
                       emissive={hex}
-                      emissiveIntensity={isCritical ? 0.9 : 0.45}
-                      roughness={0.25}
+                      emissiveIntensity={isCritical ? 1.15 : 0.65}
+                      roughness={0.22}
                     />
                   </mesh>
-                  {/* Critical Alert Diamond Crown */}
-                  {isCritical && (
-                    <mesh position={[0, barHeight + 1.25, 0]} rotation={[0, Math.PI / 4, 0]}>
-                      <octahedronGeometry args={[1.05, 0]} />
-                      <meshStandardMaterial
-                        color="#EF4444"
-                        emissive="#EF4444"
-                        emissiveIntensity={1.1}
-                        roughness={0.2}
-                      />
-                    </mesh>
-                  )}
-                </group>
+                )}
               </group>
             );
           })}
+        </group>
+      )}
+
+      {/* Active Power Outage Grid Alert Indicator (Visible in all modes when simulated) */}
+      {outageSimulated && (
+        <group name="outage-alert-ring">
+          {assets
+            .filter((a) => a.code === 'ELC-01' || a.code === 'ENG-01')
+            .map((a) => {
+              const anchor = resolveAssetAnchor(a, customIndexMap.get(a.code) ?? 0);
+              return (
+                <SitePerimeterFrame
+                  key={`outage-${a.id}`}
+                  x={anchor.x}
+                  z={anchor.z}
+                  width={anchor.width + 1.2}
+                  depth={anchor.depth + 1.2}
+                  color={a.code === 'ELC-01' ? '#EF4444' : '#F59E0B'}
+                  y={0.3}
+                  thickness={0.48}
+                  opacity={1}
+                />
+              );
+            })}
+        </group>
+      )}
+
+      {/* MODE 2: INFRASTRUCTURE HEALTH VIEW */}
+      {mode === 'health' && (
+        <group name="overlay-health">
+          {assets
+            .filter((a) => activeCategoryFilter === 'all' || a.category === activeCategoryFilter)
+            .map((asset) => {
+              const anchor = resolveAssetAnchor(asset, customIndexMap.get(asset.code) ?? 0);
+              const hex = conditionToHex(asset.condition);
+              const isCritical = asset.condition === 'Critical';
+              const beaconBaseY = anchor.height + 1.4;
+              const barHeight = Math.max(1.2, (asset.conditionScore / 100) * 4.5);
+
+              return (
+                <group
+                  key={asset.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAssetCode(asset.code);
+                  }}
+                >
+                  <SitePerimeterFrame
+                    x={anchor.x}
+                    z={anchor.z}
+                    width={anchor.width}
+                    depth={anchor.depth}
+                    color={hex}
+                    y={0.2}
+                    thickness={isCritical ? 0.45 : 0.3}
+                  />
+                  <group position={[anchor.x, beaconBaseY, anchor.z]}>
+                    <mesh position={[0, -0.7, 0]}>
+                      <cylinderGeometry args={[0.08, 0.08, 1.4, 8]} />
+                      <meshStandardMaterial color={hex} emissive={hex} emissiveIntensity={0.5} />
+                    </mesh>
+                    <mesh position={[0, barHeight / 2, 0]}>
+                      <cylinderGeometry args={[0.55, 0.55, barHeight, 12]} />
+                      <meshStandardMaterial
+                        color={hex}
+                        emissive={hex}
+                        emissiveIntensity={isCritical ? 0.9 : 0.45}
+                        roughness={0.25}
+                      />
+                    </mesh>
+                    {isCritical && (
+                      <mesh position={[0, barHeight + 1.25, 0]} rotation={[0, Math.PI / 4, 0]}>
+                        <octahedronGeometry args={[1.05, 0]} />
+                        <meshStandardMaterial
+                          color="#EF4444"
+                          emissive="#EF4444"
+                          emissiveIntensity={1.1}
+                          roughness={0.2}
+                        />
+                      </mesh>
+                    )}
+                  </group>
+                </group>
+              );
+            })}
         </group>
       )}
 
@@ -281,9 +358,8 @@ export function DigitalTwinOverlays({
               emissiveIntensity={pipe.leaking ? 0.95 : 0.62}
             />
           ))}
-          {/* Highlight Water Tank & Water Treatment sites */}
           {assets
-            .filter((a) => a.category === 'water')
+            .filter((a) => a.category === 'water' || a.code === 'DRN-01')
             .map((a) => {
               const anchor = resolveAssetAnchor(a);
               return (
@@ -293,7 +369,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color={a.code === 'WTR-01' ? '#EF4444' : '#0EA5E9'}
+                  color={a.condition === 'Critical' ? '#EF4444' : '#0EA5E9'}
                   y={0.24}
                   thickness={0.42}
                 />
@@ -311,16 +387,19 @@ export function DigitalTwinOverlays({
               points={feeder.points}
               radius={feeder.kind === 'solar-trunk' ? 0.24 : 0.19}
               color={
-                feeder.kind === 'solar-trunk'
-                  ? '#F59E0B'
-                  : feeder.kind === 'civic-feed'
-                    ? '#10B981'
-                    : '#FBBF24'
+                outageSimulated
+                  ? feeder.kind === 'solar-trunk'
+                    ? '#F59E0B'
+                    : '#EF4444'
+                  : feeder.kind === 'solar-trunk'
+                    ? '#F59E0B'
+                    : feeder.kind === 'civic-feed'
+                      ? '#10B981'
+                      : '#FBBF24'
               }
-              emissiveIntensity={0.75}
+              emissiveIntensity={outageSimulated ? 0.95 : 0.75}
             />
           ))}
-          {/* Illuminated Substation Junction Pylons */}
           {[
             [6.2, 26.5],
             [6.2, 6.2],
@@ -336,11 +415,14 @@ export function DigitalTwinOverlays({
               </mesh>
               <mesh position={[0, 5.25, 0]}>
                 <octahedronGeometry args={[0.45, 0]} />
-                <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={0.95} />
+                <meshStandardMaterial
+                  color={outageSimulated ? '#EF4444' : '#F59E0B'}
+                  emissive={outageSimulated ? '#EF4444' : '#F59E0B'}
+                  emissiveIntensity={0.95}
+                />
               </mesh>
             </group>
           ))}
-          {/* Highlight Solar Plant & Streetlight Zones */}
           {assets
             .filter((a) => a.category === 'energy')
             .map((a) => {
@@ -352,7 +434,7 @@ export function DigitalTwinOverlays({
                   z={anchor.z}
                   width={anchor.width}
                   depth={anchor.depth}
-                  color="#F59E0B"
+                  color={outageSimulated && a.code === 'ELC-01' ? '#EF4444' : '#F59E0B'}
                   y={0.24}
                   thickness={0.4}
                 />
@@ -392,7 +474,6 @@ export function DigitalTwinOverlays({
                   y={0.25}
                   thickness={0.44}
                 />
-                {/* 4 Corner Survey Pylons */}
                 {[
                   [-site.width / 2 - 0.5, -site.depth / 2 - 0.5],
                   [site.width / 2 + 0.5, -site.depth / 2 - 0.5],
@@ -404,19 +485,11 @@ export function DigitalTwinOverlays({
                     <meshStandardMaterial color={siteColor} emissive={siteColor} emissiveIntensity={0.5} />
                   </mesh>
                 ))}
-                {/* 3D Vertical Progress Monument beside site */}
                 <group position={[site.x + site.width / 2 + 1.2, 0.2, site.z]}>
-                  {/* Translucent 100% Track */}
                   <mesh position={[0, totalH / 2, 0]}>
                     <boxGeometry args={[0.85, totalH, 0.85]} />
-                    <meshStandardMaterial
-                      color="#1E293B"
-                      transparent
-                      opacity={0.35}
-                      roughness={0.4}
-                    />
+                    <meshStandardMaterial color="#1E293B" transparent opacity={0.35} roughness={0.4} />
                   </mesh>
-                  {/* Solid Progress Fill Column */}
                   <mesh position={[0, filledH / 2, 0]}>
                     <boxGeometry args={[0.92, filledH, 0.92]} />
                     <meshStandardMaterial
