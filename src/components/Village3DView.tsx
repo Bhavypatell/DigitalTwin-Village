@@ -1,491 +1,293 @@
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
+  Building2,
   ChevronDown,
   ChevronUp,
-  Eye,
+  Compass,
+  Droplets,
+  Footprints,
+  HardHat,
+  Layers,
+  MapPin,
   Moon,
   RotateCcw,
   Sun,
   X,
+  Zap,
 } from 'lucide-react';
+import { runWaterSimulation } from '../lib/simulation';
 import {
-  buildDigitalVillageScene,
-  type BuiltVillageScene,
-} from '../lib/villageSceneBuilder';
-import type { InfrastructureAsset } from '../lib/types';
+  buildAssetInspectorMetrics,
+  DEFAULT_ISOMETRIC_CAMERA,
+  resolveAssetAnchor,
+  type DigitalTwinMode,
+} from '../lib/villageMasterPlan';
+import type { VillageSnapshot, WaterSimulationInput } from '../lib/types';
+import {
+  getCameraRequestForAsset,
+  VillageSceneCanvas,
+  type CameraRequest,
+  type NavigationMode,
+} from './village3d/VillageSceneCanvas';
 
 interface Village3DViewProps {
-  assets: InfrastructureAsset[];
-  villageName: string;
+  snapshot: VillageSnapshot;
+  activeWaterSim: WaterSimulationInput;
   initialFocusAssetId: number | null;
   onClearInitialFocus: () => void;
   onEditInRegistry: () => void;
 }
 
-const OVERVIEW_POS = new THREE.Vector3(36, 26, 38);
-const OVERVIEW_TARGET = new THREE.Vector3(0, 1.5, 0);
+const MODE_OPTIONS: Array<{
+  id: DigitalTwinMode;
+  label: string;
+  shortLabel: string;
+  icon: typeof Layers;
+}> = [
+  { id: 'normal', label: 'Normal View', shortLabel: 'Normal', icon: Layers },
+  { id: 'health', label: 'Infrastructure Health', shortLabel: 'Health', icon: Activity },
+  { id: 'water', label: 'Water Network', shortLabel: 'Water', icon: Droplets },
+  { id: 'energy', label: 'Energy Network', shortLabel: 'Energy', icon: Zap },
+  { id: 'projects', label: 'Development Projects', shortLabel: 'Projects', icon: HardHat },
+];
 
-function detectSoftwareGl(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
+const QUICK_LANDMARKS: Array<{ code: string; label: string }> = [
+  { code: 'WTR-01', label: 'Water Tank' },
+  { code: 'WTR-02', label: 'Treatment Plant' },
+  { code: 'EDU-01', label: 'School' },
+  { code: 'HLT-01', label: 'Hospital' },
+  { code: 'CIV-01', label: 'Panchayat' },
+  { code: 'ENG-01', label: 'Solar Plant' },
+];
 
 export function Village3DView({
-  assets,
-  villageName,
+  snapshot,
+  activeWaterSim,
   initialFocusAssetId,
   onClearInitialFocus,
   onEditInRegistry,
 }: Village3DViewProps) {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const assetsRef = useRef<InfrastructureAsset[]>(assets);
-  assetsRef.current = assets;
+  const assets = snapshot.infrastructure;
+  const projects = snapshot.developmentProjects;
 
-  const [selectedAssetId, setSelectedAssetId] = useState<number | null>(
-    initialFocusAssetId,
+  const waterSimResult = useMemo(
+    () => runWaterSimulation(activeWaterSim),
+    [activeWaterSim],
   );
-  const [highlightCritical, setHighlightCritical] = useState(false);
+  const waterLevelPct = Math.max(
+    18,
+    Math.min(100, Math.round(waterSimResult.waterAvailabilityPct)),
+  );
+
+  const initialAsset = useMemo(
+    () => (initialFocusAssetId ? assets.find((a) => a.id === initialFocusAssetId) ?? null : null),
+    [assets, initialFocusAssetId],
+  );
+
+  const [selectedAssetCode, setSelectedAssetCode] = useState<string | null>(
+    initialAsset?.code ?? null,
+  );
+  const [hoveredAssetCode, setHoveredAssetCode] = useState<string | null>(null);
+  const [visualizationMode, setVisualizationMode] = useState<DigitalTwinMode>('normal');
   const [lightingMode, setLightingMode] = useState<'day' | 'dusk'>('day');
+  const [navigationMode, setNavigationMode] = useState<NavigationMode>('orbit');
   const [dockOpen, setDockOpen] = useState(true);
   const [webglError, setWebglError] = useState<string | null>(null);
 
-  // Refs to interact with mounted Three.js engine without remounting WebGL
-  const sceneCtrlRef = useRef<{
-    focusOnAsset: (id: number) => void;
-    resetCamera: () => void;
-    applyVisualModes: (highlightCrit: boolean, selectedId: number | null, mode: 'day' | 'dusk') => void;
-  } | null>(null);
+  const requestCounterRef = useRef(1);
+  const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
 
-  const selectedAsset = assets.find((a) => a.id === selectedAssetId) ?? null;
+  const selectedAsset = useMemo(
+    () => (selectedAssetCode ? assets.find((a) => a.code === selectedAssetCode) ?? null : null),
+    [assets, selectedAssetCode],
+  );
 
-  // Mount Three.js WebGLRenderer once
+  const selectedMetrics = useMemo(
+    () =>
+      selectedAsset
+        ? buildAssetInspectorMetrics(selectedAsset, snapshot, waterSimResult)
+        : [],
+    [selectedAsset, snapshot, waterSimResult],
+  );
+
+  const selectedZoneName = useMemo(() => {
+    if (!selectedAsset) return '';
+    return resolveAssetAnchor(selectedAsset).zoneName;
+  }, [selectedAsset]);
+
+  // Focus on an asset when navigated from Dashboard, GIS Map, or Infrastructure CRUD
   useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
-
-    const isSoftwareGl = detectSoftwareGl();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setWebglError('WebGL context could not be initialized on this device.');
-      return;
-    }
-
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 360);
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c1b2e);
-    scene.fog = new THREE.FogExp2(0x0c1b2e, 0.0082);
-
-    // Mandatory studio environment reflection on every device
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envTarget.texture;
-    pmrem.dispose();
-
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.5, 260);
-    camera.position.copy(OVERVIEW_POS);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(OVERVIEW_TARGET);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.07;
-    controls.maxPolarAngle = Math.PI / 2 - 0.08;
-    controls.minDistance = 10;
-    controls.maxDistance = 95;
-    controls.update();
-
-    // Balanced warm/cool lighting rig (1 shadow caster)
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.85);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.0);
-    keyLight.position.set(34, 48, 28);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 10;
-    keyLight.shadow.camera.far = 135;
-    keyLight.shadow.camera.left = -42;
-    keyLight.shadow.camera.right = 42;
-    keyLight.shadow.camera.top = 42;
-    keyLight.shadow.camera.bottom = -42;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
-    rimLight.position.set(-38, 22, -30);
-    scene.add(rimLight);
-
-    const built: BuiltVillageScene = buildDigitalVillageScene(
-      assetsRef.current,
-      isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy(),
-    );
-    scene.add(built.root);
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
-    // Smooth camera transition state (pre-allocated scratch vectors)
-    let transitionActive = false;
-    const goalCamPos = new THREE.Vector3();
-    const goalTarget = new THREE.Vector3();
-    let lastTransitionTime = performance.now();
-
-    // Coalesced on-demand renderer with software-WebGL afterDraw pacing
-    let frameId = 0;
-    let renderBusy = false;
-    let renderDirty = false;
-    let disposed = false;
-
-    const afterDraw = (cb: () => void) => {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        frameId = window.setTimeout(cb, 80);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (renderBusy) {
-        renderDirty = true;
-        return;
-      }
-      renderBusy = true;
-      frameId = requestAnimationFrame(() => {
-        if (disposed) return;
-        renderDirty = false;
-
-        if (transitionActive) {
-          const now = performance.now();
-          const dt = Math.min(0.1, (now - lastTransitionTime) / 1000);
-          lastTransitionTime = now;
-
-          if (isSoftwareGl) {
-            camera.position.copy(goalCamPos);
-            controls.target.copy(goalTarget);
-            transitionActive = false;
-          } else {
-            const alpha = 1 - Math.exp(-6.5 * dt);
-            camera.position.lerp(goalCamPos, alpha);
-            controls.target.lerp(goalTarget, alpha);
-            if (
-              camera.position.distanceTo(goalCamPos) < 0.15 &&
-              controls.target.distanceTo(goalTarget) < 0.15
-            ) {
-              camera.position.copy(goalCamPos);
-              controls.target.copy(goalTarget);
-              transitionActive = false;
-            }
-          }
-        }
-
-        controls.update();
-        renderer.render(scene, camera);
-
-        const done = () => {
-          renderBusy = false;
-          if (renderDirty || transitionActive) {
-            requestRender();
-          }
-        };
-        if (isSoftwareGl) {
-          afterDraw(done);
-        } else {
-          done();
-        }
-      });
-    };
-
-    // Cancel camera glide immediately when the user grabs OrbitControls
-    const onControlStart = () => {
-      transitionActive = false;
-    };
-    const onControlChange = () => {
-      requestRender();
-    };
-    controls.addEventListener('start', onControlStart);
-    controls.addEventListener('change', onControlChange);
-
-    // Raycasting click-to-inspect (distinguish click vs orbit drag)
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let downX = 0;
-    let downY = 0;
-
-    const onPointerDown = (e: PointerEvent) => {
-      downX = e.clientX;
-      downY = e.clientY;
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-      if (dist > 6) return; // User was orbiting/panning
-
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-
-      const hits = raycaster.intersectObjects(built.clickTargets, false);
-      if (hits.length > 0) {
-        const hitId = hits[0].object.userData.assetId as number | undefined;
-        if (typeof hitId === 'number') {
-          setSelectedAssetId(hitId);
-          focusOnAsset(hitId);
-        }
-      }
-    };
-
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setWebglError('WebGL context lost. Switch views or refresh to restore 3D rendering.');
-    };
-    const onContextRestored = () => {
-      setWebglError(null);
-      requestRender();
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
-
-    const focusOnAsset = (id: number) => {
-      const handle = built.handles.get(id);
-      if (!handle) return;
-      goalTarget.copy(handle.focusPoint);
-      goalCamPos.copy(handle.focusPoint).add(handle.cameraOffset);
-      transitionActive = true;
-      lastTransitionTime = performance.now();
-      requestRender();
-    };
-
-    const resetCamera = () => {
-      goalTarget.copy(OVERVIEW_TARGET);
-      goalCamPos.copy(OVERVIEW_POS);
-      transitionActive = true;
-      lastTransitionTime = performance.now();
-      requestRender();
-    };
-
-    const applyVisualModes = (
-      highlightCrit: boolean,
-      selectedId: number | null,
-      mode: 'day' | 'dusk',
-    ) => {
-      // Lighting mood
-      if (mode === 'dusk') {
-        scene.background = new THREE.Color(0x060d1a);
-        (scene.fog as THREE.FogExp2).color.setHex(0x060d1a);
-        keyLight.color.setHex(0x93c5fd);
-        keyLight.intensity = 0.85;
-        hemiLight.intensity = 0.42;
-        built.streetLampMaterials.forEach((m) => {
-          m.emissiveIntensity = 2.1;
-        });
-        built.windowMaterials.forEach((m) => {
-          m.emissive.setHex(0x38bdf8);
-          m.emissiveIntensity = 1.1;
-        });
-      } else {
-        scene.background = new THREE.Color(0x0f2238);
-        (scene.fog as THREE.FogExp2).color.setHex(0x0f2238);
-        keyLight.color.setHex(0xfff1d6);
-        keyLight.intensity = 2.05;
-        hemiLight.intensity = 0.88;
-        built.streetLampMaterials.forEach((m) => {
-          m.emissiveIntensity = 0.45;
-        });
-        built.windowMaterials.forEach((m) => {
-          m.emissive.setHex(0x0c4a6e);
-          m.emissiveIntensity = 0.4;
-        });
-      }
-
-      // Highlight critical & selected rings
-      built.handles.forEach((handle, id) => {
-        const ringMat = handle.ringMesh.material as THREE.MeshBasicMaterial;
-        const isSelected = id === selectedId;
-        if (highlightCrit) {
-          if (handle.isCritical) {
-            ringMat.color.setHex(0xef4444);
-            ringMat.opacity = 1.0;
-            handle.ringMesh.scale.setScalar(1.22);
-          } else {
-            ringMat.opacity = 0.16;
-            handle.ringMesh.scale.setScalar(0.95);
-          }
-        } else if (isSelected) {
-          ringMat.color.setHex(0x22d3ee);
-          ringMat.opacity = 1.0;
-          handle.ringMesh.scale.setScalar(1.16);
-        } else {
-          const asset = assetsRef.current.find((a) => a.id === id);
-          const hex =
-            asset?.condition === 'Critical'
-              ? 0xef4444
-              : asset?.condition === 'Moderate'
-                ? 0xf59e0b
-                : asset?.condition === 'Optimal'
-                  ? 0x14b8a6
-                  : 0x06b6d4;
-          ringMat.color.setHex(hex);
-          ringMat.opacity = 0.72;
-          handle.ringMesh.scale.setScalar(1.0);
-        }
-      });
-
-      requestRender();
-    };
-
-    sceneCtrlRef.current = {
-      focusOnAsset,
-      resetCamera,
-      applyVisualModes,
-    };
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (disposed || !container) return;
-      const w = Math.max(container.clientWidth, 320);
-      const h = Math.max(container.clientHeight, 360);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      requestRender();
-    });
-    resizeObserver.observe(container);
-
-    // Initial focus or overview paint
-    applyVisualModes(false, initialFocusAssetId, 'day');
-    if (initialFocusAssetId !== null) {
-      focusOnAsset(initialFocusAssetId);
-      onClearInitialFocus();
-    } else {
-      requestRender();
-    }
-
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
-      resizeObserver.disconnect();
-      controls.removeEventListener('start', onControlStart);
-      controls.removeEventListener('change', onControlChange);
-      controls.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-      built.disposables.forEach((d) => d.dispose());
-      envTarget.dispose();
-      renderer.dispose();
-      sceneCtrlRef.current = null;
-    };
-  }, []);
-
-  // Sync visual highlights & lighting without rebuilding WebGL
-  useEffect(() => {
-    sceneCtrlRef.current?.applyVisualModes(highlightCritical, selectedAssetId, lightingMode);
-  }, [highlightCritical, selectedAssetId, lightingMode]);
-
-  // Keyboard shortcut H to toggle bottom control dock
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        e.key.toLowerCase() === 'h' &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
-      ) {
-        setDockOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const jumpToCode = (code: string) => {
-    const match = assets.find((a) => a.code === code);
+    if (initialFocusAssetId === null) return;
+    const match = assets.find((a) => a.id === initialFocusAssetId);
     if (match) {
-      setSelectedAssetId(match.id);
-      sceneCtrlRef.current?.focusOnAsset(match.id);
+      setNavigationMode('orbit');
+      setSelectedAssetCode(match.code);
+      requestCounterRef.current += 1;
+      setCameraRequest(getCameraRequestForAsset(match, requestCounterRef.current));
     }
-  };
+    onClearInitialFocus();
+  }, [initialFocusAssetId, assets, onClearInitialFocus]);
+
+  const handleSelectAssetCode = useCallback(
+    (code: string) => {
+      const match = assets.find((a) => a.code === code);
+      if (!match) return;
+      setSelectedAssetCode(match.code);
+      if (navigationMode === 'orbit') {
+        requestCounterRef.current += 1;
+        setCameraRequest(getCameraRequestForAsset(match, requestCounterRef.current));
+      }
+    },
+    [assets, navigationMode],
+  );
+
+  const handleResetCamera = useCallback(() => {
+    setNavigationMode('orbit');
+    requestCounterRef.current += 1;
+    setCameraRequest({
+      id: requestCounterRef.current,
+      position: DEFAULT_ISOMETRIC_CAMERA.position,
+      target: DEFAULT_ISOMETRIC_CAMERA.target,
+    });
+  }, []);
+
+  const handleToggleWalkthrough = useCallback(() => {
+    setNavigationMode((prev) => {
+      if (prev === 'orbit') {
+        setSelectedAssetCode(null);
+        return 'walkthrough';
+      }
+      return 'orbit';
+    });
+  }, []);
+
+  // Keyboard shortcuts: H toggles bottom dock, Escape exits walkthrough or closes inspector
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key.toLowerCase() === 'h') {
+        setDockOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        if (navigationMode === 'walkthrough') {
+          setNavigationMode('orbit');
+        } else if (selectedAssetCode) {
+          setSelectedAssetCode(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigationMode, selectedAssetCode]);
+
+  const modeLegendText = useMemo(() => {
+    switch (visualizationMode) {
+      case 'health':
+        return (
+          <>
+            <span className="font-medium text-white">Infrastructure Health:</span>{' '}
+            <span className="text-emerald-300">Optimal</span> ·{' '}
+            <span className="text-sky-300">Good</span> ·{' '}
+            <span className="text-amber-300">Moderate</span> ·{' '}
+            <span className="text-rose-400">Critical</span>
+          </>
+        );
+      case 'water':
+        return (
+          <>
+            <span className="font-medium text-white">Water Network:</span>{' '}
+            <span className="text-blue-300">Treated Main</span> ·{' '}
+            <span className="text-sky-300">Distribution</span> ·{' '}
+            <span className="text-rose-400">
+              Riser Leak ({activeWaterSim.distributionLossPct.toFixed(1)}% loss)
+            </span>
+          </>
+        );
+      case 'energy': {
+        const solarShare =
+          snapshot.village.dailyEnergyDemandKwh > 0
+            ? (
+                (snapshot.village.solarGenerationKwh / snapshot.village.dailyEnergyDemandKwh) *
+                100
+              ).toFixed(1)
+            : '0.0';
+        return (
+          <>
+            <span className="font-medium text-white">Energy Network:</span>{' '}
+            <span className="text-amber-300">Solar Trunk ({solarShare}% share)</span> ·{' '}
+            <span className="text-emerald-300">Civic Priority Feed</span>
+          </>
+        );
+      }
+      case 'projects':
+        return (
+          <>
+            <span className="font-medium text-white">Development Projects:</span>{' '}
+            <span className="text-amber-300">In Progress</span> ·{' '}
+            <span className="text-sky-300">Planned</span> ·{' '}
+            <span className="text-emerald-300">Completed</span> ({projects.length} active)
+          </>
+        );
+      default:
+        return (
+          <>
+            <span className="font-medium text-white">Master Plan View:</span>{' '}
+            <span className="text-slate-300">
+              Click any building, facility, or road to inspect live metrics
+            </span>
+          </>
+        );
+    }
+  }, [visualizationMode, activeWaterSim.distributionLossPct, snapshot.village, projects.length]);
 
   return (
     <div className="space-y-4">
+      {/* Compact Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium text-cyan-300/90">
-            Interactive Three.js Spatial Twin · Rotate, Zoom, Pan & Click Buildings
+            Interactive 3D Smart Village Digital Twin · React Three Fiber Master Plan
           </p>
           <h1 className="mt-0.5 font-display text-2xl font-semibold text-white">
-            3D Digital Village — {villageName}
+            3D Digital Village — {snapshot.village.name}
           </h1>
         </div>
         <p className="text-xs text-slate-400">
-          Left-drag Orbit · Right-drag Pan · Scroll Zoom · Click Structure to Inspect
+          {navigationMode === 'walkthrough'
+            ? 'WASD / Arrows Move · Drag Mouse to Look · Esc Exit Walkthrough'
+            : 'Left-drag Rotate · Right-drag Pan · Scroll Zoom · Click Structure to Inspect'}
         </p>
       </div>
 
-      {/* Full-Bleed Unobstructed 3D Viewport Container */}
+      {/* Full-Bleed Unobstructed 3D Viewport */}
       <div
         data-testid="village-3d-viewport"
+        data-visualization-mode={visualizationMode}
+        data-navigation-mode={navigationMode}
+        data-lighting-mode={lightingMode}
         data-selected-asset={selectedAsset?.code ?? 'none'}
-        data-highlight-critical={String(highlightCritical)}
-        className="relative h-[640px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#0B1526]"
+        className="relative h-[660px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#D4E4F2]"
       >
-        {/* Dedicated isolated WebGL canvas container (no sibling React overlays inside) */}
-        <div ref={mountRef} className="h-full w-full" />
+        {/* Dedicated Isolated R3F Canvas Layer */}
+        <div className="h-full w-full">
+          <VillageSceneCanvas
+            assets={assets}
+            projects={projects}
+            visualizationMode={visualizationMode}
+            lightingMode={lightingMode}
+            navigationMode={navigationMode}
+            selectedAssetCode={selectedAssetCode}
+            hoveredAssetCode={hoveredAssetCode}
+            waterLevelPct={waterLevelPct}
+            cameraRequest={cameraRequest}
+            onSelectAssetCode={handleSelectAssetCode}
+            onHoverAssetCode={setHoveredAssetCode}
+            onWebglError={setWebglError}
+          />
+        </div>
 
+        {/* WebGL Fallback Banner */}
         {webglError && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B1526] p-6 text-center">
             <AlertTriangle className="h-8 w-8 text-amber-400 mb-3" />
@@ -493,96 +295,174 @@ export function Village3DView({
           </div>
         )}
 
-        {/* Compact Top-Left Legend (No backdrop-blur over WebGL) */}
-        <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg bg-[#0B1526]/92 border border-slate-700/80 px-3.5 py-2 text-xs text-slate-300">
-          <span className="font-medium text-white">Condition Rings:</span>{' '}
-          <span className="text-teal-300">Optimal</span> ·{' '}
-          <span className="text-cyan-300">Good</span> ·{' '}
-          <span className="text-amber-300">Moderate</span> ·{' '}
-          <span className="text-rose-400">Critical</span>
+        {/* Top-Left Compact Mode Legend (No backdrop-blur over WebGL) */}
+        <div className="pointer-events-none absolute top-4 left-4 z-10 max-w-[calc(100%-22rem)] rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3.5 py-2 text-xs text-slate-300 shadow-lg">
+          {modeLegendText}
         </div>
 
-        {/* Selected Asset Inspector (Compact Bottom-Left above dock only when an asset is chosen) */}
+        {/* Top-Right Compact Navigation & Atmosphere Controls (No backdrop-blur) */}
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="btn-walkthrough-toggle"
+            onClick={handleToggleWalkthrough}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium shadow-lg transition-colors whitespace-nowrap ${
+              navigationMode === 'walkthrough'
+                ? 'bg-cyan-500 border-cyan-300 text-slate-950 font-semibold'
+                : 'bg-[#0A1324]/92 border-slate-700/80 text-slate-200 hover:border-cyan-400/70 hover:text-white'
+            }`}
+          >
+            {navigationMode === 'walkthrough' ? (
+              <>
+                <Compass className="h-3.5 w-3.5" /> Exit Walkthrough
+              </>
+            ) : (
+              <>
+                <Footprints className="h-3.5 w-3.5 text-cyan-300" /> Walkthrough
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="btn-lighting-toggle"
+            onClick={() => setLightingMode((m) => (m === 'day' ? 'dusk' : 'day'))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
+          >
+            {lightingMode === 'day' ? (
+              <>
+                <Moon className="h-3.5 w-3.5 text-sky-300" /> Dusk
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5 text-amber-300" /> Day
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="btn-reset-camera"
+            onClick={handleResetCamera}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1324]/92 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white shadow-lg whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Camera
+          </button>
+        </div>
+
+        {/* Subtle Walkthrough Compass Banner */}
+        {navigationMode === 'walkthrough' && (
+          <div
+            data-testid="walkthrough-hud-banner"
+            className="pointer-events-none absolute top-16 left-4 z-10 rounded-lg bg-[#0A1324]/92 border border-cyan-500/40 px-3.5 py-2 text-xs text-slate-200 shadow-lg"
+          >
+            <span className="font-semibold text-cyan-300">Street-Level Exploration</span> · Use{' '}
+            <span className="font-mono text-white">W A S D</span> or Arrow keys to walk along the
+            village roads · Drag mouse to look around
+          </div>
+        )}
+
+        {/* On-Click Infrastructure Asset Inspector Card (Never visible unless clicked) */}
         {selectedAsset && (
           <div
             data-testid="asset-inspector-card"
-            className="absolute top-16 left-4 z-10 w-80 max-w-[calc(100%-2rem)] rounded-xl bg-[#0B1526]/95 border border-slate-700/80 p-4 shadow-xl"
+            className="absolute top-16 left-4 z-10 w-[340px] max-w-[calc(100%-2rem)] rounded-xl bg-[#0A1324]/95 border border-slate-700/90 p-4 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-mono text-cyan-300">
-                  {selectedAsset.code} · {selectedAsset.category.toUpperCase()}
-                </p>
+                <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-300">
+                  <span>{selectedAsset.code}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{selectedAsset.category.toUpperCase()}</span>
+                </div>
                 <h2 className="mt-0.5 font-display text-base font-semibold text-white leading-snug">
                   {selectedAsset.name}
                 </h2>
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+                  <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                  <span className="truncate">{selectedZoneName}</span>
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedAssetId(null)}
+                onClick={() => setSelectedAssetCode(null)}
                 aria-label="Close asset inspector"
-                className="rounded p-1 text-slate-400 hover:text-white"
+                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs border-y border-slate-800 py-3">
+            {/* Condition + Status Strip */}
+            <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-900/90 border border-slate-800 px-3 py-2 text-xs">
               <div>
-                <p className="text-slate-400">Condition</p>
-                <p
-                  className={`mt-0.5 font-medium ${
+                <span className="text-slate-400">Condition: </span>
+                <span
+                  className={`font-semibold ${
                     selectedAsset.condition === 'Critical'
                       ? 'text-rose-400'
                       : selectedAsset.condition === 'Moderate'
                         ? 'text-amber-300'
-                        : 'text-teal-300'
+                        : selectedAsset.condition === 'Optimal'
+                          ? 'text-emerald-300'
+                          : 'text-sky-300'
                   }`}
                 >
                   {selectedAsset.condition} ({selectedAsset.conditionScore}/100)
-                </p>
+                </span>
               </div>
-              <div>
-                <p className="text-slate-400">Priority</p>
-                <p className="mt-0.5 font-medium text-white">{selectedAsset.priority}</p>
-              </div>
-              <div>
-                <p className="text-slate-400">Capacity</p>
-                <p className="mt-0.5 font-mono text-slate-200">{selectedAsset.capacityLabel}</p>
-              </div>
-              <div>
-                <p className="text-slate-400">Utilization</p>
-                <p className="mt-0.5 font-mono text-cyan-300 tabular-nums">
-                  {selectedAsset.utilizationPct}%
-                </p>
-              </div>
+              <span className="font-mono text-[11px] text-slate-300">{selectedAsset.status}</span>
+            </div>
+
+            {/* Live Connected Domain Metrics */}
+            <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs border-b border-slate-800 pb-3">
+              {selectedMetrics.map((metric) => (
+                <div key={metric.label} className="rounded-md bg-slate-900/60 px-2.5 py-2">
+                  <p className="text-[11px] text-slate-400">{metric.label}</p>
+                  <p
+                    className={`mt-0.5 font-mono text-xs font-medium tabular-nums ${
+                      metric.tone === 'critical'
+                        ? 'text-rose-400'
+                        : metric.tone === 'warn'
+                          ? 'text-amber-300'
+                          : metric.tone === 'good'
+                            ? 'text-emerald-300'
+                            : metric.tone === 'accent'
+                              ? 'text-cyan-300'
+                              : 'text-slate-100'
+                    }`}
+                  >
+                    {metric.value}
+                  </p>
+                </div>
+              ))}
             </div>
 
             <p className="mt-2.5 text-xs text-slate-300 leading-relaxed">
               {selectedAsset.notes || 'Operational inspection logged.'}
             </p>
 
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-mono">
-                {selectedAsset.status}
+            <div className="mt-3 flex items-center justify-between text-[11px]">
+              <span className="text-slate-400 font-mono">
+                Demo Data · {selectedAsset.latitude.toFixed(4)}°N, {selectedAsset.longitude.toFixed(4)}°E
               </span>
               <button
                 type="button"
                 onClick={onEditInRegistry}
-                className="font-medium text-cyan-300 hover:text-cyan-200"
+                className="font-medium text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
               >
-                Update in Registry
+                Edit in Registry
               </button>
             </div>
           </div>
         )}
 
         {/* Unified Collapsible Bottom Control Dock (Zero Center Occlusion) */}
-        <div className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 w-[min(960px,calc(100%-2rem))] flex flex-col items-center">
+        <div className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 w-[min(1020px,calc(100%-2rem))] flex flex-col items-center">
           <button
             type="button"
             onClick={() => setDockOpen((v) => !v)}
-            className="mb-1.5 inline-flex items-center gap-1.5 rounded-t-lg rounded-b-md bg-[#0B1526]/95 border border-slate-700/80 px-3 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+            className="mb-1.5 inline-flex items-center gap-1.5 rounded-t-lg rounded-b-md bg-[#0A1324]/95 border border-slate-700/80 px-3 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
           >
             {dockOpen ? (
               <>
@@ -596,101 +476,89 @@ export function Village3DView({
           </button>
 
           {dockOpen && (
-            <div className="w-full rounded-xl bg-[#0B1526]/95 border border-slate-700/80 px-3 py-2.5 shadow-2xl flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
-              {/* Camera Presets */}
-              <div className="flex items-center gap-1.5 overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => sceneCtrlRef.current?.resetCamera()}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 whitespace-nowrap shrink-0"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Overview
-                </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToCode('WTR-01')}
-                  className="rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-cyan-500/20 hover:text-cyan-200 whitespace-nowrap shrink-0"
-                >
-                  Water Tank
-                </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToCode('ENG-01')}
-                  className="rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-cyan-500/20 hover:text-cyan-200 whitespace-nowrap shrink-0"
-                >
-                  Solar Array
-                </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToCode('EDU-01')}
-                  className="rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-cyan-500/20 hover:text-cyan-200 whitespace-nowrap shrink-0"
-                >
-                  School
-                </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToCode('HLT-01')}
-                  className="rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-cyan-500/20 hover:text-cyan-200 whitespace-nowrap shrink-0"
-                >
-                  PHC
-                </button>
-              </div>
+            <div className="w-full rounded-xl bg-[#0A1324]/95 border border-slate-700/85 px-3 py-2.5 shadow-2xl space-y-2">
+              {/* Row 1: 5 Digital Twin Visualization Modes */}
+              <div className="flex items-center justify-between gap-2 overflow-x-auto">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="hidden sm:inline text-[11px] font-medium uppercase tracking-wider text-slate-400 pr-1">
+                    Twin Mode
+                  </span>
+                  {MODE_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = visualizationMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`mode-btn-${opt.id}`}
+                        aria-pressed={active}
+                        onClick={() => setVisualizationMode(opt.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'bg-cyan-500 text-slate-950 font-semibold'
+                            : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        <span className="hidden md:inline">{opt.label}</span>
+                        <span className="md:hidden">{opt.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              {/* Asset Picker + Critical Highlight + Day/Dusk */}
-              <div className="flex items-center gap-1.5 shrink-0">
+                {/* Full Asset Dropdown Picker */}
                 <select
                   aria-label="Inspect village asset"
-                  value={selectedAssetId ?? ''}
+                  value={selectedAssetCode ?? ''}
                   onChange={(e) => {
-                    const id = Number(e.target.value);
-                    if (id) {
-                      setSelectedAssetId(id);
-                      sceneCtrlRef.current?.focusOnAsset(id);
+                    const code = e.target.value;
+                    if (code) {
+                      handleSelectAssetCode(code);
                     } else {
-                      setSelectedAssetId(null);
+                      setSelectedAssetCode(null);
                     }
                   }}
-                  className="rounded-md bg-[#08101E] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 max-w-[165px] focus:border-cyan-400 focus:outline-none"
+                  className="rounded-md bg-[#08101E] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 max-w-[190px] focus:border-cyan-400 focus:outline-none shrink-0"
                 >
-                  <option value="">Inspect Asset...</option>
+                  <option value="">All Assets ({assets.length})...</option>
                   {assets.map((a) => (
-                    <option key={a.id} value={a.id}>
+                    <option key={a.id} value={a.code}>
                       {a.code} — {a.name}
                     </option>
                   ))}
                 </select>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => setHighlightCritical((v) => !v)}
-                  aria-pressed={highlightCritical}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    highlightCritical
-                      ? 'bg-rose-500 text-white'
-                      : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  }`}
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  Highlight Critical
-                </button>
+              {/* Row 2: Quick Landmark Focus Shortcuts */}
+              <div className="flex items-center justify-between gap-2 border-t border-slate-800/90 pt-2 overflow-x-auto">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 pr-1 whitespace-nowrap">
+                    <Building2 className="h-3 w-3" /> Focus:
+                  </span>
+                  {QUICK_LANDMARKS.map((lm) => {
+                    const isSelected = selectedAssetCode === lm.code;
+                    return (
+                      <button
+                        key={lm.code}
+                        type="button"
+                        data-testid={`focus-btn-${lm.code}`}
+                        onClick={() => handleSelectAssetCode(lm.code)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          isSelected
+                            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
+                            : 'bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white'
+                        }`}
+                      >
+                        {lm.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightingMode((m) => (m === 'day' ? 'dusk' : 'day'))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 whitespace-nowrap shrink-0"
-                >
-                  {lightingMode === 'day' ? (
-                    <>
-                      <Moon className="h-3.5 w-3.5 text-cyan-300" /> Dusk
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="h-3.5 w-3.5 text-amber-300" /> Day
-                    </>
-                  )}
-                </button>
+                <span className="hidden lg:inline text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+                  {snapshot.village.totalHouseholds.toLocaleString()} Households · {waterLevelPct}% Water Avail.
+                </span>
               </div>
             </div>
           )}

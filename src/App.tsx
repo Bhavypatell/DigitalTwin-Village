@@ -248,8 +248,8 @@ export default function App() {
 
               {activeSection === 'village3d' && (
                 <Village3DView
-                  assets={snapshot.infrastructure}
-                  villageName={snapshot.village.name}
+                  snapshot={snapshot}
+                  activeWaterSim={waterSimInput}
                   initialFocusAssetId={focus3DAssetId}
                   onClearInitialFocus={() => setFocus3DAssetId(null)}
                   onEditInRegistry={() => setActiveSection('infrastructure')}
